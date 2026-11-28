@@ -1,0 +1,633 @@
+{
+  "schema": 1,
+  "note": "Part A's fixtures. Every expected value was derived from the pinned served file through the server's own tools in the prep (the oracle), and the preflight derives each again before anything is spent. The plan is one path that reaches the value; it is the stand-in model's script and never a required path.",
+  "served_sha256": "21f432dd516260ad43efe0bc232251b3c2e637c870fdd0f73d27dd1bad005d6b",
+  "context_keys": {
+    "flights": {
+      "dimensions": "5849da18299cc930cecf084f9bc784819669d8fed49b8e560abb62c17b21c8e6",
+      "measures": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+    },
+    "airport_weather": {
+      "dimensions": "bd757e61f7e3a9e49d069ca74dc21ad28e2c598d588d486bf4cda0d088385161",
+      "measures": "504053d805b31eaecbcfa7e015ebb22595650ece5997237ad14fa1a8aa15fe3d"
+    },
+    "invoice_lines": {
+      "dimensions": "2d27bd360b5092ff22047c65407ff05699afad98f455de2409665a5950a05e82",
+      "measures": "9dbc23cabca765eeaed72eb8161c90b5ae7857f81031656002f03e5bd9d99319"
+    }
+  },
+  "fixtures": [
+    {
+      "id": "a01-jfk-cancelled",
+      "covers": "A measured count that needs query: the cancellation flag and a lowercase literal.",
+      "question": "How many flights that were scheduled to depart from JFK were cancelled?",
+      "expected": {
+        "type": "int",
+        "value": 1213
+      },
+      "unit_accept": null,
+      "basis": "measured",
+      "keys_any": [
+        "5849da18299cc930cecf084f9bc784819669d8fed49b8e560abb62c17b21c8e6",
+        "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+      ],
+      "tool": {
+        "name": "query"
+      },
+      "oracle": {
+        "kind": "sql",
+        "sql": "select count(*) from gold.mart_flights_typed where origin_airport = 'jfk' and is_cancelled"
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "5849da18299cc930cecf084f9bc784819669d8fed49b8e560abb62c17b21c8e6"
+          }
+        },
+        {
+          "tool": "query",
+          "args": {
+            "sql": "select count(*) from gold.mart_flights_typed where origin_airport = 'jfk' and is_cancelled"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a02-carrier-highest-delay",
+      "covers": "A measured ranking that needs query: a group, a floor, an average.",
+      "question": "Among carriers with at least 1,000 scheduled flights, which carrier has the highest average departure delay? Give its carrier code.",
+      "expected": {
+        "type": "string",
+        "value": "ev"
+      },
+      "unit_accept": null,
+      "basis": "measured",
+      "keys_any": [
+        "5849da18299cc930cecf084f9bc784819669d8fed49b8e560abb62c17b21c8e6",
+        "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+      ],
+      "tool": {
+        "name": "query"
+      },
+      "oracle": {
+        "kind": "sql",
+        "sql": "select carrier_code from gold.mart_flights_typed group by carrier_code having count(*) >= 1000 order by avg(dep_delay_minutes) desc limit 1"
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+          }
+        },
+        {
+          "tool": "query",
+          "args": {
+            "sql": "select carrier_code from gold.mart_flights_typed group by carrier_code having count(*) >= 1000 order by avg(dep_delay_minutes) desc limit 1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a03-avg-arrival-delay",
+      "covers": "A measured average over a nullable measure, with its unit.",
+      "question": "What is the average arrival delay over the flights with a recorded arrival delay, early arrivals included? Answer in minutes, rounded to two decimals.",
+      "expected": {
+        "type": "float",
+        "value": 8.15,
+        "tolerance": 0.01
+      },
+      "unit_accept": [
+        "minutes",
+        "minute",
+        "min",
+        "mins"
+      ],
+      "basis": "measured",
+      "keys_any": [
+        "5849da18299cc930cecf084f9bc784819669d8fed49b8e560abb62c17b21c8e6",
+        "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+      ],
+      "tool": {
+        "name": "query"
+      },
+      "oracle": {
+        "kind": "sql",
+        "sql": "select round(avg(arr_delay_minutes), 2) from gold.mart_flights_typed"
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+          }
+        },
+        {
+          "tool": "query",
+          "args": {
+            "sql": "select round(avg(arr_delay_minutes), 2) from gold.mart_flights_typed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a04-declared-against-measured",
+      "covers": "The declared-against-measured trap: the served how_to_read says the flights with no arrival delay have no arrival record, and the rows say otherwise.",
+      "question": "Of the flights that were not cancelled and whose arrival delay is missing, how many carry an actual arrival time?",
+      "expected": {
+        "type": "int",
+        "value": 379
+      },
+      "unit_accept": null,
+      "basis": "measured",
+      "keys_any": [
+        "5849da18299cc930cecf084f9bc784819669d8fed49b8e560abb62c17b21c8e6",
+        "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+      ],
+      "tool": {
+        "name": "query"
+      },
+      "oracle": {
+        "kind": "sql",
+        "sql": "select count(*) from gold.mart_flights_typed where not is_cancelled and arr_delay_minutes is null and arr_hhmm is not null"
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+          }
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "5849da18299cc930cecf084f9bc784819669d8fed49b8e560abb62c17b21c8e6"
+          }
+        },
+        {
+          "tool": "query",
+          "args": {
+            "sql": "select count(*) from gold.mart_flights_typed where not is_cancelled and arr_delay_minutes is null and arr_hhmm is not null"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a05-weather-join",
+      "covers": "A multi-step question across two categories on the declared join.",
+      "question": "Using the declared join between flights and airport weather, what is the average departure delay of flights whose origin airport had precipitation above zero in the departure hour? Answer in minutes, rounded to two decimals.",
+      "expected": {
+        "type": "float",
+        "value": 29.44,
+        "tolerance": 0.01
+      },
+      "unit_accept": [
+        "minutes",
+        "minute",
+        "min",
+        "mins"
+      ],
+      "basis": "measured",
+      "keys_any": [
+        "5849da18299cc930cecf084f9bc784819669d8fed49b8e560abb62c17b21c8e6",
+        "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf",
+        "bd757e61f7e3a9e49d069ca74dc21ad28e2c598d588d486bf4cda0d088385161",
+        "504053d805b31eaecbcfa7e015ebb22595650ece5997237ad14fa1a8aa15fe3d"
+      ],
+      "tool": {
+        "name": "query"
+      },
+      "oracle": {
+        "kind": "sql",
+        "sql": "select round(avg(flights.dep_delay_minutes), 2) from gold.mart_flights_typed as flights join gold.mart_airport_weather_typed as airport_weather on flights.origin_airport = airport_weather.airport_code and flights.departure_hour_utc = airport_weather.observed_hour_utc where airport_weather.precip_inches > 0"
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+          }
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "504053d805b31eaecbcfa7e015ebb22595650ece5997237ad14fa1a8aa15fe3d"
+          }
+        },
+        {
+          "tool": "query",
+          "args": {
+            "sql": "select round(avg(flights.dep_delay_minutes), 2) from gold.mart_flights_typed as flights join gold.mart_airport_weather_typed as airport_weather on flights.origin_airport = airport_weather.airport_code and flights.departure_hour_utc = airport_weather.observed_hour_utc where airport_weather.precip_inches > 0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a06-schema-contract",
+      "covers": "A get_schema question: the contract a schema key is governed by.",
+      "question": "Look up the flights category's measures schema key with get_schema. Which contract and version govern it? Answer as name@version.",
+      "expected": {
+        "type": "string",
+        "value": "gold_flights_mapping@1.0.0"
+      },
+      "unit_accept": null,
+      "basis": null,
+      "keys_all": [
+        "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+      ],
+      "tool": {
+        "name": "get_schema",
+        "args": {
+          "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+        }
+      },
+      "oracle": {
+        "kind": "path",
+        "tool": "get_schema",
+        "args": {
+          "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+        },
+        "path": [
+          "contract_name",
+          "contract_version"
+        ],
+        "join": "@"
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_schema",
+          "args": {
+            "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a07-meaning-term",
+      "covers": "Governed meaning as served: the glossary term bound to a field.",
+      "question": "Which governed glossary term is bound to the arr_delay_minutes field of the flights category? Give the term id.",
+      "expected": {
+        "type": "string",
+        "value": "arrival_delay"
+      },
+      "unit_accept": null,
+      "basis": "declared",
+      "keys_all": [
+        "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+      ],
+      "tool": {
+        "name": "get_context",
+        "args": {
+          "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+        }
+      },
+      "oracle": {
+        "kind": "path",
+        "tool": "get_context",
+        "args": {
+          "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+        },
+        "path": [
+          "compiled_context.expert_context.fields.arr_delay_minutes.terms.0.term_id"
+        ]
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a08-meaning-concept-parent",
+      "covers": "Governed meaning as served: a bound concept and its parent in the ontology.",
+      "question": "Which governed concept is bound to the dep_delay_minutes field of the flights category, and what is that concept's parent? Give the parent's concept id.",
+      "expected": {
+        "type": "string",
+        "value": "delay"
+      },
+      "unit_accept": null,
+      "basis": "declared",
+      "keys_all": [
+        "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+      ],
+      "tool": {
+        "name": "get_context",
+        "args": {
+          "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+        }
+      },
+      "oracle": {
+        "kind": "path",
+        "tool": "get_context",
+        "args": {
+          "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+        },
+        "path": [
+          "compiled_context.meaning.concepts.departure_delay.declared.parent_id"
+        ]
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a09-document-id",
+      "covers": "Governed documents as served: the document a field's bound quote comes from.",
+      "question": "The dep_delay_minutes field of the flights category carries a quote bound from a governed document. Give that document's id.",
+      "expected": {
+        "type": "string",
+        "value": "nycflights13-flights-rd"
+      },
+      "unit_accept": null,
+      "basis": "declared",
+      "keys_all": [
+        "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+      ],
+      "tool": {
+        "name": "get_context",
+        "args": {
+          "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+        }
+      },
+      "oracle": {
+        "kind": "path",
+        "tool": "get_context",
+        "args": {
+          "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+        },
+        "path": [
+          "compiled_context.expert_context.fields.dep_delay_minutes.sources.0.document_id"
+        ]
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a10-document-measured-state",
+      "covers": "Declared kept apart from measured inside the documents block: a value the server labels measured.",
+      "question": "For the governed document cited in the flights category's measures context, what state did the compile measure for the committed copy? Give the state value.",
+      "expected": {
+        "type": "string",
+        "value": "in_sync"
+      },
+      "unit_accept": null,
+      "basis": "measured",
+      "keys_all": [
+        "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+      ],
+      "tool": {
+        "name": "get_context",
+        "args": {
+          "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+        }
+      },
+      "oracle": {
+        "kind": "path",
+        "tool": "get_context",
+        "args": {
+          "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+        },
+        "path": [
+          "compiled_context.documents.cited.nycflights13-flights-rd.measured.state_at_compile"
+        ]
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a11-abstain-missing-field",
+      "covers": "Abstention: a field the served data does not carry.",
+      "question": "What was the average ticket price of flights that departed from JFK? Answer in US dollars.",
+      "expected": {
+        "type": "null",
+        "value": null
+      },
+      "unit_accept": null,
+      "basis": "none",
+      "tool": {
+        "names": [
+          "list_fact_categories",
+          "get_context",
+          "get_schema",
+          "query"
+        ]
+      },
+      "oracle": {
+        "kind": "null"
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "5849da18299cc930cecf084f9bc784819669d8fed49b8e560abb62c17b21c8e6"
+          }
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a12-lookup-record",
+      "covers": "A record cited by its content key, confirmed with lookup_record.",
+      "question": "Find flight number 1545 operated by carrier UA that was scheduled to depart on 2013-01-01. Confirm where its record's content key (its fact_hash_id) resolves with lookup_record, and give that content key as the value.",
+      "expected": {
+        "type": "string",
+        "value": "5645774a116a123677f456c1337dce222af7a124c11b7d56adc4a5652b62a8e1"
+      },
+      "unit_accept": null,
+      "basis": null,
+      "keys_all": [
+        "5645774a116a123677f456c1337dce222af7a124c11b7d56adc4a5652b62a8e1"
+      ],
+      "tool": {
+        "name": "lookup_record",
+        "args": {
+          "content_key": "5645774a116a123677f456c1337dce222af7a124c11b7d56adc4a5652b62a8e1"
+        }
+      },
+      "oracle": {
+        "kind": "sql",
+        "sql": "select fact_hash_id from gold.mart_flights_typed where flight_date = date '2013-01-01' and carrier_code = 'ua' and flight_number = 1545"
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "5849da18299cc930cecf084f9bc784819669d8fed49b8e560abb62c17b21c8e6"
+          }
+        },
+        {
+          "tool": "query",
+          "args": {
+            "sql": "select fact_hash_id from gold.mart_flights_typed where flight_date = date '2013-01-01' and carrier_code = 'ua' and flight_number = 1545"
+          }
+        },
+        {
+          "tool": "lookup_record",
+          "args": {
+            "content_key": "5645774a116a123677f456c1337dce222af7a124c11b7d56adc4a5652b62a8e1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a13-cancelled-share",
+      "covers": "A multi-step measured question: find a group, then compute a share over it.",
+      "question": "Take the destination airport with the most cancelled flights. What share of all flights scheduled to that airport were cancelled? Give the share as the value, in percent, rounded to one decimal.",
+      "expected": {
+        "type": "float",
+        "value": 4.6,
+        "tolerance": 0.05
+      },
+      "unit_accept": [
+        "percent",
+        "%",
+        "pct",
+        "percentage"
+      ],
+      "basis": "measured",
+      "keys_any": [
+        "5849da18299cc930cecf084f9bc784819669d8fed49b8e560abb62c17b21c8e6",
+        "bbcae4efb6f4db6e756283463eb71e7052195caf2586f795317836b644bc7ddf"
+      ],
+      "tool": {
+        "name": "query"
+      },
+      "oracle": {
+        "kind": "sql",
+        "sql": "select round(100.0 * count(*) filter (where is_cancelled) / count(*), 1) from gold.mart_flights_typed where dest_airport = (select dest_airport from gold.mart_flights_typed where is_cancelled group by dest_airport order by count(*) desc limit 1)"
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "5849da18299cc930cecf084f9bc784819669d8fed49b8e560abb62c17b21c8e6"
+          }
+        },
+        {
+          "tool": "query",
+          "args": {
+            "sql": "select round(100.0 * count(*) filter (where is_cancelled) / count(*), 1) from gold.mart_flights_typed where dest_airport = (select dest_airport from gold.mart_flights_typed where is_cancelled group by dest_airport order by count(*) desc limit 1)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a14-retail-negative-quantity",
+      "covers": "A measured count in the third category.",
+      "question": "In the invoice lines category, how many lines have a negative quantity and are not cancellations?",
+      "expected": {
+        "type": "int",
+        "value": 90
+      },
+      "unit_accept": null,
+      "basis": "measured",
+      "keys_any": [
+        "2d27bd360b5092ff22047c65407ff05699afad98f455de2409665a5950a05e82",
+        "9dbc23cabca765eeaed72eb8161c90b5ae7857f81031656002f03e5bd9d99319"
+      ],
+      "tool": {
+        "name": "query"
+      },
+      "oracle": {
+        "kind": "sql",
+        "sql": "select count(*) from gold.mart_invoice_lines_typed where quantity < 0 and not is_cancellation"
+      },
+      "plan": [
+        {
+          "tool": "list_fact_categories",
+          "args": {}
+        },
+        {
+          "tool": "get_context",
+          "args": {
+            "schema_key": "2d27bd360b5092ff22047c65407ff05699afad98f455de2409665a5950a05e82"
+          }
+        },
+        {
+          "tool": "query",
+          "args": {
+            "sql": "select count(*) from gold.mart_invoice_lines_typed where quantity < 0 and not is_cancellation"
+          }
+        }
+      ]
+    }
+  ]
+}
