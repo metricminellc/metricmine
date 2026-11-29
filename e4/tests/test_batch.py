@@ -120,6 +120,20 @@ def test_a_technical_failure_runs_once_more_after_everything_else(stand_in, reco
     assert sum(1 for r in rows if r["unit"] == uid) == 1 and [r for r in rows if r["unit"] == uid][0]["right"]
 
 
+def test_a_providers_own_payment_refusal_rests_that_arm_and_never_halts_the_batch(stand_in, recorded_proposals, monkeypatch):
+    """A 402 from a provider's own pool is not the account's credit. An unattended batch must
+    not stop on it: the arm rests and leaves like any failing arm, and the others finish."""
+    monkeypatch.setattr(config, "BREAKER_FAILURES", 2)
+    monkeypatch.setattr(config, "BREAKER_MAX_OPENS", 1)
+    stub = stand_in({"proposals": recorded_proposals, "always": {"deepseek/deepseek-v4.1-flash-1017": "402_upstream"}}, plan=PLAN, scale="0.0002")
+    code, lines = run_batch()
+    assert code == 0 and not [ln for ln in lines if ln.startswith(("E4-HALT", "E4-SPEND-STOP", "E4-STOP"))], lines[-5:]
+    assert any(ln.startswith("E4-ARM-UNAVAILABLE deepseek-v4.1-flash-fp8 part A: breaker") for ln in lines)
+    arms = score.score(stub.ledger)["part_a"]["arms"]
+    assert arms["sonnet-5.5"]["results"] == 4 and arms["qwen3.8-27b-fp8"]["results"] == 4 and arms["deepseek-v4.1-flash-fp8"]["results"] == 0
+    assert "halt" not in [r["e"] for r in Journal(stub.ledger / "batch.jsonl").rows]
+
+
 def test_an_arm_that_keeps_failing_rests_then_leaves_and_the_batch_goes_on(stand_in, recorded_proposals, monkeypatch):
     monkeypatch.setattr(config, "BREAKER_FAILURES", 2)
     monkeypatch.setattr(config, "BREAKER_MAX_OPENS", 1)
