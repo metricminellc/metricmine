@@ -3,6 +3,7 @@ second chance, a seeded chaos run, and a kill in the middle."""
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 import signal
@@ -10,7 +11,7 @@ import time
 
 import pytest
 
-from e4 import batch, config, schedule, score, status
+from e4 import batch, config, host, schedule, score, status
 from e4.journal import BatchLock, Journal, iter_unit_files, unit_attempts
 from e4.tests import support
 from e4.tests.conftest import needs_served_file
@@ -303,6 +304,119 @@ def test_a_stop_asked_for_once_ends_after_the_unit_in_hand_and_cuts_nothing(stan
     assert done.returncode == 0 and f"E4-BATCH-COMPLETE {UNITS} results, 0 technical failures, 0 not run" in done.stdout
     assert len(_served_calls(stub)) == len(set(_served_calls(stub)))
     assert sum(1 for path in iter_unit_files(stub.ledger) for r in Journal(path).rows if r["e"] == "lost") == 0
+
+
+def test_a_second_stop_inside_the_server_client_task_ends_clean(stand_in, recorded_proposals, monkeypatch, capfd, caplog):
+    """The landing a sitting met on a Mac. The request that ends the batch now arrives while the
+    server client's own task is reading a tool's answer. An interrupt raised there comes back
+    wrapped in that task group's exception group, and the event loop prints it at shutdown. So
+    the handler leaves a mark there, and the conversation ends at its next step, from its own
+    frame. The signals are sent from inside that task, so the landing is the same on every
+    machine. TERM is the signal: it is the one a detached batch hears, and an earlier test in
+    the same process may have left Control-C ignored."""
+    from mcp import types
+
+    plan = {"arms": ["sonnet-5.5"], "fixtures": ["a01-jfk-cancelled"], "repeats_a": 1, "repeats_b": 0}
+    stub = stand_in({"proposals": recorded_proposals}, plan=plan)
+    real = types.JSONRPCMessage.model_validate_json
+    fired: list[str] = []
+
+    def reading(line, *args, **kwargs):  # runs inside the client's reader task, once per line the server writes
+        message = real(line, *args, **kwargs)
+        if not fired and '"isError"' in line:  # the first tool answer of the conversation
+            if getattr(signal.getsignal(signal.SIGTERM), "__name__", "") != "_on_stop_signal":
+                fired.append("the batch's handler is not installed")
+                return message
+            fired.append("first")
+            signal.raise_signal(signal.SIGTERM)  # to this thread: the handler runs here, before the next line
+            fired.append("second")
+            signal.raise_signal(signal.SIGTERM)
+            fired.append(f"marked: {host.INTERRUPTS.asked}, open: {host.INTERRUPTS.open}")
+        return message
+
+    monkeypatch.setattr(types.JSONRPCMessage, "model_validate_json", staticmethod(reading))
+    gc.collect()  # anything an earlier test left for the collector says so now, not during this run
+    caplog.clear()
+    before = signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    try:
+        with caplog.at_level("DEBUG"):
+            code, lines = run_batch()
+    finally:
+        signal.signal(signal.SIGTERM, before)
+    captured = capfd.readouterr()
+    assert fired == ["first", "second", "marked: True, open: False"], fired
+    assert code == batch.EXIT_INTERRUPTED and lines[-1].startswith("E4-INTERRUPTED"), lines
+    assert "E4-STOPPING" in captured.out
+    assert "Traceback" not in captured.out + captured.err, (captured.out + captured.err)[-3000:]
+    assert not [r for r in caplog.records if r.name == "asyncio" and r.levelname in ("ERROR", "CRITICAL")], [r.getMessage() for r in caplog.records]
+    assert BatchLock(stub.ledger).holder() is None
+    _intents, _outcomes, _results, ends = ledger_facts(stub.ledger)
+    assert list(ends.values()) == [None], "the unit in hand was left open, with no result made of the interrupt"
+    tools = [r for path in iter_unit_files(stub.ledger) for r in Journal(path).rows if r["e"] == "tool"]
+    assert len(tools) >= 1, "the tool answer that was being read has its row"
+    monkeypatch.setattr(types.JSONRPCMessage, "model_validate_json", real)
+    code, lines = run_batch()
+    assert code == 0 and "E4-BATCH-COMPLETE 1 results, 0 technical failures, 0 not run" in lines[-1], lines
+    assert len(_served_calls(stub)) == len(set(_served_calls(stub)))
+
+
+# Where the two stop requests are sent. The first: a moment after the batch's first line (the
+# unit's server is starting), or once the unit has a row (its conversation is under way). The
+# second: this many seconds after the first was heard. Which step each one meets depends on the
+# machine; the outcome must not.
+STOP_LANDINGS = (
+    [("starting", w) for w in (0.0, 0.15, 0.6)]
+    + [("under way", w) for w in (0.0, 0.05, 0.12, 0.2, 0.3, 0.45, 0.7, 1.1, 1.3, 1.6, 2.5)]
+)
+
+
+@pytest.mark.parametrize("first,wait_s", STOP_LANDINGS)
+def test_a_second_stop_ends_clean_wherever_it_lands(stand_in, recorded_proposals, first, wait_s):
+    """The second request can arrive while the server starts, during a model call, during a
+    tool call, between calls, while the server closes, or after the batch has said its last
+    line. Wherever it lands: the same exit, the same last line, no traceback, the lock free,
+    no interrupt read as a result, and a ledger the same line can continue."""
+    plan = {"arms": ["sonnet-5.5"], "fixtures": ["a01-jfk-cancelled", "a11-abstain-missing-field"], "repeats_a": 1, "repeats_b": 0}
+    stub = stand_in({"proposals": recorded_proposals, "delay_s": 0.3}, plan=plan)
+    env = support.batch_env(stub.url, stub.ledger, plan)
+    proc = support.start_cli(["batch"], env)
+    seen: list[str] = []
+    for line in proc.stdout:
+        seen.append(line)
+        if line.startswith("E4-BATCH-START"):
+            break
+    assert seen and seen[-1].startswith("E4-BATCH-START"), seen
+    if first == "starting":
+        time.sleep(0.15)
+    else:
+        deadline = time.time() + 60
+        while not list(iter_unit_files(stub.ledger)) and proc.poll() is None and time.time() < deadline:
+            time.sleep(0.005)
+    proc.send_signal(signal.SIGINT)
+    for line in proc.stdout:
+        seen.append(line)
+        if line.startswith("E4-STOPPING"):
+            break
+    assert seen[-1].startswith("E4-STOPPING"), seen
+    time.sleep(wait_s)
+    try:
+        proc.send_signal(signal.SIGINT)
+    except ProcessLookupError:
+        pass  # the batch had already ended on the first request
+    out = "".join(seen) + proc.stdout.read()
+    proc.wait(timeout=90)
+    assert proc.returncode == batch.EXIT_INTERRUPTED, out[-1500:]
+    assert out.rstrip().splitlines()[-1].startswith("E4-INTERRUPTED"), out[-1500:]
+    assert "Traceback" not in out and "Exception" not in out and "Error" not in out, out[-3000:]
+    assert out.count("E4-INTERRUPTED") == 1 and out.count("E4-STOPPING") == 1, out[-1500:]
+    assert BatchLock(stub.ledger).holder() is None
+    _intents, _outcomes, _results, ends = ledger_facts(stub.ledger)
+    assert all(end is None or end["status"] == "answered" for end in ends.values()), ends
+    lines: list[str] = []
+    assert status.run(lines.append) == 0 and lines[-1] == "E4-STATUS verdict: incomplete"
+    done = support.run_cli(["batch"], env)  # the same line continues, and repeats no call that has a row
+    assert done.returncode == 0 and "E4-BATCH-COMPLETE 2 results, 0 technical failures, 0 not run" in done.stdout, done.stdout[-1500:]
+    assert len(_served_calls(stub)) == len(set(_served_calls(stub)))
 
 
 def test_a_stop_asked_for_twice_ends_now_and_the_same_line_continues(stand_in, recorded_proposals):

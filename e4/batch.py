@@ -20,7 +20,9 @@ preflight pinned for it and to no other. What stops what:
   again;
 - a stop a person asks for, by Control-C or a TERM signal: the first ends
   the batch after the unit in hand, so no call is cut in flight, and a
-  second ends it at once. Either way the same line continues it.
+  second ends it without waiting for the unit: at once during a model
+  call, a wait, or a proposer run, and at the conversation's next step
+  otherwise. Either way the same line continues it.
 
 Nothing here scores anything; the lines it prints report status and
 spend only.
@@ -162,7 +164,8 @@ class Batch:
         self.head = "unversioned"
         self.ran = 0
         self.durations: dict[str, list[float]] = {"A": [], "B": []}
-        self.stopping = False
+        self.stopping = False  # a stop was asked for: the batch ends after the unit in hand
+        self.interrupted = False  # the batch is ending now: a later request has nothing left to do
 
     def say(self, line: str) -> None:
         self.out(line)
@@ -303,6 +306,7 @@ class Batch:
         sweep = 0
         while True:
             if self.stopping:
+                self.interrupted = True
                 raise KeyboardInterrupt
             wanted = ("new", "open", "retry") if sweep else ("new", "open")
             pending = [u for u in self.schedule if states[u["id"]][0] in wanted and not self.arms[(u["arm"], u["part"])].unavailable]
@@ -320,6 +324,7 @@ class Batch:
                     self.say(f"E4-PARTIAL stopped after {self.ran} units by request")
                     return EXIT_COMPLETE
                 if self.stopping:
+                    self.interrupted = True
                     raise KeyboardInterrupt
                 if self.spend.calls_since_check >= config.KEY_CHECK_EVERY_CALLS:
                     self.check_key("periodic")
@@ -350,16 +355,26 @@ class Batch:
 
     def _on_stop_signal(self, _signum, _frame) -> None:
         """A stop a person asks for, by Control-C or a TERM signal. The first ends the batch
-        after the unit in hand, so no call is cut in flight. A second ends it now."""
+        after the unit in hand, so no call is cut in flight. A second ends it now: at once
+        where this harness's own code is running (a model call, a wait, a proposer run), and
+        otherwise at the conversation's next step (see `host.INTERRUPTS`). The handler raises
+        at most once, and never once the batch is ending."""
+        if self.interrupted:
+            return
         if self.stopping:
-            raise KeyboardInterrupt
+            self.interrupted = True
+            host.interrupt_now()
+            return
         self.stopping = True
         try:  # a raw write: a handler must never re-enter a print it interrupted
             os.write(1, b"E4-STOPPING a stop was asked for; the batch ends after the unit in hand. Ask again to end it now.\n")
         except OSError:
             pass
 
-    def run(self) -> int:
+    def run(self, keep_handlers: bool = False) -> int:
+        """Run the batch. `keep_handlers` leaves the stop handlers in place when the run ends,
+        for the command line: a request that arrives while the process is exiting is then
+        ignored, where the interpreter's own handler would end the process on a traceback."""
         lock = BatchLock(self.ledger)
         try:
             lock.acquire()
@@ -388,6 +403,7 @@ class Batch:
                 self.check_key("start")
                 code = self.loop()
             except Halt as halt:
+                self.interrupted = True  # the batch is ending on its own: a stop request changes nothing now
                 self.events.append("halt", kind=halt.kind, message=halt.message[:300])
                 if halt.kind == "spend":
                     self.say(f"E4-SPEND-STOP {halt.message}")
@@ -398,6 +414,7 @@ class Batch:
                 self.say(f"E4-HALT {halt.kind}: {halt.message}. Clear the cause, then run the same line again.")
                 return EXIT_HALT
             except KeyboardInterrupt:
+                self.interrupted = True
                 self.events.append("interrupted")
                 self.say("E4-INTERRUPTED; run the same line again to continue")
                 return EXIT_INTERRUPTED
@@ -405,6 +422,7 @@ class Batch:
                 self.check_key("end")
             except Halt:
                 pass
+            self.interrupted = True  # every unit has had its turn: a stop request changes nothing now
             results = technical = unavailable_units = 0
             for unit in self.schedule:
                 journals = unit_attempts(self.ledger, unit["id"])
@@ -424,14 +442,21 @@ class Batch:
                 )
             return code
         finally:
-            for signum, handler in previous.items():
-                signal.signal(signum, handler)
+            self.interrupted = True  # the last line is said: a request from here on changes nothing
+            if not keep_handlers:
+                for signum, handler in previous.items():
+                    signal.signal(signum, handler)
             lock.release()
 
 
-def main(out: Callable[[str], None] = print, max_units: int | None = None, require_preflight: bool | None = None) -> int:
+def main(
+    out: Callable[[str], None] = print, max_units: int | None = None, require_preflight: bool | None = None, keep_handlers: bool = False
+) -> int:
     try:
-        return Batch(out, max_units=max_units, require_preflight=require_preflight).run()
+        return Batch(out, max_units=max_units, require_preflight=require_preflight).run(keep_handlers=keep_handlers)
+    except KeyboardInterrupt:  # a stop request that landed between the batch's own handlers
+        out("E4-INTERRUPTED; run the same line again to continue")
+        return EXIT_INTERRUPTED
     except config.ConfigError as exc:
         out(f"E4-STOP {exc}")
         return EXIT_PRECONDITION
@@ -442,3 +467,12 @@ def main(out: Callable[[str], None] = print, max_units: int | None = None, requi
             pass
         out(f"E4-STOP instrument: {scrub(f'{type(exc).__name__}: {exc}', 300)}; the same line continues from the ledger")
         return EXIT_FAULT
+    finally:
+        if keep_handlers:
+            # The process is about to exit. From here a stop request has nothing left to stop, and
+            # while the interpreter shuts down it would end the process by the signal itself.
+            for signum in (signal.SIGINT, signal.SIGTERM):
+                try:
+                    signal.signal(signum, signal.SIG_IGN)
+                except (ValueError, OSError):
+                    pass

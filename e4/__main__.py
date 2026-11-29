@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if "--detached" in rest:
             batch.detach()
-        return batch.main(_line)
+        return batch.main(_line, keep_handlers=True)
     if command == "status":
         from e4 import status
 
