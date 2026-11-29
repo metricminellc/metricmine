@@ -71,8 +71,11 @@ wrote a row is sent again.
 
 A person stops it with Control-C or a TERM signal. The first ends it
 after the unit in hand (`E4-STOPPING`, then `E4-INTERRUPTED`), so no call
-is cut in flight. A second ends it at once. A kill is safe too: it costs
-at most the one call in flight. Started with `--detached`, the batch
+is cut in flight. A second ends it without waiting for the unit: at once
+during a model call, a wait, or a proposer run, and at the conversation's
+next step otherwise. A tool call or a server start in hand finishes
+first, within its own time bound. A kill is safe too: it costs at most
+the one call in flight. Started with `--detached`, the batch
 leaves the terminal: a closed window or Control-C in it no longer reaches
 the batch, and a TERM signal is the way to stop it.
 
