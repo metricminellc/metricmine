@@ -155,6 +155,45 @@ def test_the_batch_routes_to_the_pins_and_to_nothing_else(stand_in, recorded_pro
 
 
 @needs_served_file
+def test_a_providers_own_payment_refusal_fails_that_probe_and_never_stops_the_preflight(stand_in, recorded_proposals):
+    """The first live preflight met this in the open Flash-Next arm's probe: a refusal whose limit
+    source is not OpenRouter's. The stand-in serves it as a 402 on that arm's one endpoint. That
+    is the endpoint's failure. The arm is optional, so the preflight goes on and ends green
+    without it."""
+    stub = stand_in({"proposals": recorded_proposals, "always": {f"{FLASH}@featherless/fp8": "402_upstream"}})
+    code, lines = run_preflight()
+    assert code == 0 and lines[-1].startswith("PREFLIGHT-GREEN-DEGRADED 6 of 7 arms fully ready, 1120 units to run; not running: qwen3.8-flash-next-open part A"), lines[-3:]
+    assert not [ln for ln in lines if ln.startswith("PREFLIGHT-STOP")]
+    failed = [ln for ln in lines if ln.startswith("PREFLIGHT probe qwen3.8-flash-next-open part A featherless/fp8: ")]
+    assert len(failed) == 1 and "the exchange failed" in failed[0] and "402" in failed[0] and "upstream_provider_shared_pool" in failed[0], failed
+    assert any(ln.startswith("PREFLIGHT NOT READY arm qwen3.8-flash-next-open part A: no endpoint passed its probe; last: featherless/fp8: ") for ln in lines)
+    assert any(ln.startswith("PREFLIGHT ok arm deepseek-v4.1-flash-fp8 part B pins: ") for ln in lines), "the arms after it are still probed"
+    record = record_of(stub)
+    assert record["verdict"] == "GREEN-DEGRADED" and record["arms"]["qwen3.8-flash-next-open"]["parts"]["A"]["ready"] is False
+
+
+@needs_served_file
+def test_a_providers_payment_refusal_on_a_required_arm_moves_to_the_next_endpoint(stand_in, recorded_proposals):
+    stub = stand_in({"proposals": recorded_proposals, "always": {f"{QWEN}@parasail/fp8": "402_provider_bare"}})
+    code, lines = run_preflight()
+    assert code == 0 and lines[-1].startswith("PREFLIGHT-GREEN 7 of 7 arms ready"), lines[-3:]
+    pins = record_of(stub)["arms"]["qwen3.8-27b-fp8"]["parts"]["A"]["pins"]
+    assert pins and pins[0] == "coreweave/fp8" and "parasail/fp8" not in pins, pins
+
+
+@needs_served_file
+def test_a_models_own_stop_in_the_part_b_probe_fails_that_probe_and_nothing_else(stand_in, recorded_proposals):
+    """A provider can report a refusal as an error. In the Part B probe that is a failed probe
+    for that endpoint, with its reason, and the preflight goes on."""
+    stub = stand_in({"proposals": recorded_proposals, "always": {"deepseek/deepseek-v4.1-flash-1017#B": "403_refusal"}})
+    code, lines = run_preflight()
+    assert code == 0 and lines[-1].startswith("PREFLIGHT-GREEN-DEGRADED 6 of 7 arms fully ready"), lines[-3:]
+    assert record_of(stub)["arms"]["deepseek-v4.1-flash-fp8"]["parts"]["B"]["ready"] is False
+    assert "deepseek-v4.1-flash-fp8 part B" in lines[-1] and not [ln for ln in lines if ln.startswith("PREFLIGHT-STOP")]
+    assert any(ln.startswith("PREFLIGHT probe deepseek-v4.1-flash-fp8 part B ") and ln.endswith("the model stopped itself (refused)") for ln in lines), [ln for ln in lines if "deepseek" in ln]
+
+
+@needs_served_file
 def test_degraded_when_an_optional_arm_has_no_endpoint_or_no_answer(stand_in, recorded_proposals):
     stub = stand_in({"proposals": recorded_proposals, "hide_arms": ["qwen3.8-flash-next-open"], "personas": {"deepseek/deepseek-v4.1-flash-1017": "gone", f"{FLASH}@alibaba": "data_policy"}})
     code, lines = run_preflight()
@@ -188,6 +227,7 @@ def test_without_the_pinned_linter_part_b_stays_out_and_part_a_runs(stand_in, re
         ({"always": {"anthropic/claude-sonnet-5.5": "drop_tools"}}, "PREFLIGHT-STOP required-arm: sonnet-5.5 is not ready: no endpoint passed its probe; last: anthropic: the model did not call the tool"),
         ({"personas": {QWEN: "data_policy"}}, "PREFLIGHT-STOP required-arm: qwen3.8-27b-fp8 is not ready: no endpoint passed its probe; last: coreweave/fp8: blocked by the account's privacy settings (https://openrouter.ai/settings/privacy)"),
         ({"endpoints": {QWEN: [endpoint("deepinfra/bf16"), endpoint("darkbloom/fp4")]}}, "PREFLIGHT-STOP required-arm: qwen3.8-27b-fp8 is not ready: none of the 2 listed endpoints fits the arm's rule"),
+        ({"always": {"anthropic/claude-sonnet-5.5": "402_upstream"}}, "PREFLIGHT-STOP required-arm: sonnet-5.5 is not ready: no endpoint passed its probe; last: anthropic: the exchange failed (retries_exhausted: 2 tries failed; last: retryable (402, provider_limit, upstream_provider_shared_pool) Provider returned error)"),
         ({"key_limit": None}, "PREFLIGHT-STOP key-limit: the key has no credit limit"),
         ({"key_limit": 250.0}, "PREFLIGHT-STOP key-limit: the key's credit limit is 250.00"),
         ({"auth": "refuse"}, "PREFLIGHT-STOP key: OpenRouter refused the key"),

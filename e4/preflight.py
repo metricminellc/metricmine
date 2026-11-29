@@ -42,7 +42,7 @@ from typing import Callable
 
 from e4 import config, host, oracle, orclient, toolschema
 from e4.batch import all_journals, git_head, read_preflight, tree_problems
-from e4.calls import ArmGone, Caller, ContextExceeded, Halt, Spend, TechnicalFailure, ledger_spend
+from e4.calls import ArmGone, Caller, ContextExceeded, Halt, ModelStopped, Spend, TechnicalFailure, ledger_spend
 from e4.journal import AlreadyRunning, BatchLock, Journal, scrub, utc_now
 
 PARAMS = {
@@ -229,6 +229,9 @@ def _probe_b(arm_cfg: dict, journal_path: Path, api_key: str, spend: Spend, head
     except ContextExceeded:
         journal.append("unit_end", status="context_exceeded")
         return "the probe outgrew the model's context", None
+    except ModelStopped as exc:  # the provider reported the model's own stop (an output cap, a refusal) as an error
+        journal.append("unit_end", status=exc.reason, message=str(exc)[:200])
+        return f"the model stopped itself ({exc.reason})", None
     text = orclient.text_of((row.get("message") or {}).get("content"))
     try:
         parsed = json.loads(text)
