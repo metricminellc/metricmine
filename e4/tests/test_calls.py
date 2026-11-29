@@ -81,6 +81,28 @@ def test_a_refused_key_or_spent_credit_halts(stand_in, fault, kind):
     assert caught.value.kind == kind and events(journal) == ["intent", "error"]
 
 
+@pytest.mark.parametrize("fault", ["402_upstream", "402_provider_bare", "401_provider"])
+def test_a_providers_own_payment_refusal_is_that_endpoints_failure_and_never_a_halt(stand_in, fault):
+    """The first live preflight met a refusal whose limit source is not OpenRouter's. The stand-in
+    serves it as a 402. The account's credit is not what was refused, so it is retried like any
+    provider failure, and when it persists the call fails as a technical failure. Only the
+    account's own limits halt. A provider's own 401 is read the same way: it says nothing about
+    this key."""
+    stub = stand_in({"script": {"*#1": fault}})
+    journal, caller = make(stub)
+    caller.call(1, BODY, 1000)
+    assert events(journal) == ["intent", "error", "intent", "result"]
+
+
+@pytest.mark.parametrize("fault", ["402_upstream", "402_provider_bare", "401_provider"])
+def test_a_providers_payment_refusal_that_persists_fails_the_call_and_still_never_halts(stand_in, fault):
+    stub = stand_in({"always": {config.arm("qwen3.8-27b-fp8")["model"]: fault}})
+    journal, caller = make(stub)
+    with pytest.raises(TechnicalFailure):
+        caller.call(1, BODY, 1000)
+    assert events(journal).count("error") == config.MAX_TRIES == len(stub.served)
+
+
 def test_an_in_flight_budget_refusal_is_retried(stand_in):
     stub = stand_in({"script": {"*#1": "402_inflight"}})
     journal, caller = make(stub)

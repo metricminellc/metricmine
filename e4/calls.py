@@ -200,7 +200,8 @@ class Caller:
                 if counted and gone == counted:
                     raise ArmGone("unavailable", str(last.get("message", "")))  # every try said the pins are gone
                 cls = "timeouts" if timeouts >= config.MAX_TIMEOUTS else "retries_exhausted"
-                raise TechnicalFailure(cls, f"{counted} tries failed; last: {last.get('class')} {last.get('message', '')}")
+                marks = ", ".join(str(last[k]) for k in ("http", "detail", "limit_source") if last.get(k))
+                raise TechnicalFailure(cls, f"{counted} tries failed; last: {last.get('class')}{f' ({marks})' if marks else ''} {last.get('message', '')}")
             self.spend.guard(ceiling)
             attempt_no += 1
             call_id = f"{self.unit}#a{self.attempt}/c{n:02d}/t{attempt_no}"
