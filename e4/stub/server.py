@@ -296,6 +296,14 @@ class Stub:
             headers = {"Retry-After": "1"} if fault == "402_inflight" else None
             self._json(h, 402, {"error": {"code": 402, "message": "Insufficient credits", "metadata": {"error_type": "payment_required", "limit_source": source}}}, headers)  # fmt: skip
             return
+        if fault in ("402_upstream", "402_provider_bare", "401_provider"):  # a provider's own refusal, not this account's
+            # 402_upstream carries what is known of the live refusal: the source and the message.
+            # Its 402 is the stand-in's choice. The line the live preflight printed had no status.
+            status = 401 if fault == "401_provider" else 402
+            meta = {"limit_source": "upstream_provider_shared_pool"} if fault == "402_upstream" else {"provider_code": "insufficient_quota"}
+            message = "Payment required" if fault == "402_provider_bare" else "Provider returned error"
+            self._json(h, status, {"error": {"code": status, "message": message, "metadata": meta}})
+            return
         if fault == "400_invalid":
             self._json(h, 400, {"error": {"code": 400, "message": "Unsupported parameter", "metadata": {"error_type": "invalid_request"}}})
             return
