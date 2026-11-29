@@ -24,7 +24,7 @@ import tempfile
 
 from e4 import config
 
-EXPECTED_PASSED = 304  # the suite's own count when the instruments were cut; test_key.py holds the two equal
+EXPECTED_PASSED = 319  # the suite's own count when the instruments were cut; test_key.py holds the two equal
 
 
 def _count(summary: str, word: str) -> int:
