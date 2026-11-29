@@ -49,6 +49,9 @@ def test_a_complete_answer_is_normalized(stand_in, stream):
         ("402_key", orclient.CREDIT, None),
         ("402_credits", orclient.CREDIT, None),
         ("402_inflight", orclient.RETRYABLE, "in_flight_budget"),
+        ("402_upstream", orclient.RETRYABLE, "provider_limit"),
+        ("402_provider_bare", orclient.RETRYABLE, "provider_limit"),
+        ("401_provider", orclient.RETRYABLE, "provider_auth"),
         ("400_invalid", orclient.INVALID, None),
         ("400_context", orclient.CONTEXT, None),
     ],
@@ -200,3 +203,47 @@ def test_a_lone_surrogate_a_provider_sent_never_stops_a_row_a_digest_or_a_reques
     journal.append("result", message={"content": odd})
     assert Journal(journal.path).rows[0]["message"]["content"] == odd, "the row reloads identical"
     assert len(config.sha256_text(config.canonical_json({"content": odd}))) == 64
+
+
+LIVE = {"message": "Provider returned error", "metadata": {"limit_source": "upstream_provider_shared_pool"}}  # as far as the live body is known
+
+
+@pytest.mark.parametrize(
+    "http,error,accepted,kind,detail",
+    [
+        # the account's own: these halt
+        (402, {"message": "Insufficient credits", "metadata": {"limit_source": "openrouter_credits"}}, False, orclient.CREDIT, None),
+        (402, {"message": "Key limit", "metadata": {"limit_source": "openrouter_key_limit"}}, False, orclient.CREDIT, None),
+        (403, {"message": "Budget", "metadata": {"limit_source": "openrouter_key_limit"}}, False, orclient.CREDIT, None),
+        (402, {"message": "New", "metadata": {"limit_source": "openrouter_something_new"}}, False, orclient.CREDIT, None),
+        (402, {"message": "Case", "metadata": {"limit_source": "OpenRouter_Credits"}}, False, orclient.CREDIT, None),
+        (402, {"message": "Insufficient credits"}, False, orclient.CREDIT, None),
+        (402, {"message": "Insufficient credits", "metadata": {"provider_name": None}}, False, orclient.CREDIT, None),
+        (402, {"message": "Insufficient credits", "metadata": {"limit_source": "openrouter_credits"}}, True, orclient.CREDIT, None),
+        (401, {"message": "No auth credentials found"}, False, orclient.AUTH, None),
+        (401, {"message": "User not found", "metadata": {"provider_name": None}}, False, orclient.AUTH, None),
+        # the account's own, transient
+        (402, {"message": "Budget in flight", "metadata": {"limit_source": "openrouter_in_flight_budget"}}, False, orclient.RETRYABLE, "in_flight_budget"),
+        # a provider's own: that endpoint's failure, never a halt
+        (402, LIVE, False, orclient.RETRYABLE, "provider_limit"),
+        (429, LIVE, False, orclient.RETRYABLE, "provider_limit"),
+        (402, {"message": "Payment required", "metadata": {"provider_code": "insufficient_quota"}}, False, orclient.RETRYABLE, "provider_limit"),
+        (402, {"message": "Payment required", "metadata": {"provider_name": "A host"}}, False, orclient.RETRYABLE, "provider_limit"),
+        (402, {"message": "Payment required", "metadata": {"raw": "quota"}}, False, orclient.RETRYABLE, "provider_limit"),
+        (402, {"message": "Provider returned error"}, False, orclient.RETRYABLE, "provider_limit"),
+        (401, {"message": "Provider returned error"}, False, orclient.RETRYABLE, "provider_auth"),
+        (401, {"message": "Unauthorized", "metadata": {"provider_code": "invalid_api_key"}}, False, orclient.RETRYABLE, "provider_auth"),
+        # inside a 200 the key and the credit were already taken
+        (401, {"message": "Unauthorized"}, True, orclient.RETRYABLE, "provider_auth"),
+        (402, {"message": "Payment required"}, True, orclient.RETRYABLE, "provider_limit"),
+        # a refusal whose body could not be read says nothing either way
+        (401, None, False, orclient.RETRYABLE, "unreadable_refusal"),
+        (402, {"message": "HTTP 402 with a non-JSON body", "not_json": True}, False, orclient.RETRYABLE, "unreadable_refusal"),
+    ],
+)
+def test_whose_refusal_it_is_decides_the_reading(http, error, accepted, kind, detail):
+    """The first live preflight halted on a refusal whose limit source is not OpenRouter's. Only
+    the account's own limits and a refusal of the key itself halt. Everything a provider says
+    about its own money or its own credentials is that endpoint's failure."""
+    err = orclient.classify(http, error, accepted=accepted)
+    assert (err.kind, err.detail) == (kind, detail), (err.kind, err.detail)

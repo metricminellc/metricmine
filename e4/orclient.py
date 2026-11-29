@@ -1,8 +1,10 @@
 """The OpenRouter client: the standard library, one attempt per call.
 
-Every shape here was read from OpenRouter's documentation on November 28,
-2026 (the key, Section 11) and is mirrored by the stand-in server under
-e4/stub/. This module performs exactly one HTTP attempt and classifies
+Every shape here but one was read from OpenRouter's documentation on
+November 28, 2026 (the key, Section 11) and is mirrored by the stand-in
+server under e4/stub/. The one was met live: a limit source the
+documentation does not name, with the message "Provider returned error".
+This module performs exactly one HTTP attempt and classifies
 what came back; the retry policy, the offline wait, and the journal live
 in e4/calls.py. It never prints, never logs a header, and never puts the
 API key anywhere but the Authorization header of the request it sends.
@@ -29,7 +31,7 @@ OFFLINE = "offline"  # no HTTP answer: DNS, connect, TLS, reset before a status
 TIMEOUT = "timeout"  # the request left and no complete answer came in time
 RETRYABLE = "retryable"  # the platform or the provider said try again
 AUTH = "auth"  # the key was refused
-CREDIT = "credit"  # the key's limit or the balance is spent
+CREDIT = "credit"  # the key's limit or the account's balance is spent (never a provider's own pool)
 UNAVAILABLE = "arm_unavailable"  # the model or its pinned endpoints are gone
 DATA_POLICY = "data_policy"  # the account's privacy settings exclude the endpoint
 CONTEXT = "context"  # the conversation outgrew the model's context: a result
@@ -88,12 +90,14 @@ def _retry_after(headers) -> float | None:
     return value if value > 0 else None
 
 
-def classify(http: int, error: dict | None, retry_after: float | None = None) -> ORError:
+def classify(http: int, error: dict | None, retry_after: float | None = None, accepted: bool = False) -> ORError:
     """An HTTP status and OpenRouter's error object, as one classified error.
 
     The same function reads an error object that arrived inside a 200 (a
     body with only `error`, or a stream's error chunk): there `http` is the
-    object's own numeric code when it has one.
+    object's own numeric code when it has one, and `accepted` is true,
+    because OpenRouter had already taken the key and the credit when it
+    answered 200.
     """
     error = error if isinstance(error, dict) else {}
     meta = error.get("metadata") if isinstance(error.get("metadata"), dict) else {}
@@ -103,11 +107,33 @@ def classify(http: int, error: dict | None, retry_after: float | None = None) ->
     lowered = message.lower()
     common = dict(http=http, error_type=error_type, limit_source=limit_source, retry_after=retry_after)
 
+    # A provider's own error comes through with the provider's marks: its name, its own code,
+    # or its raw text in the metadata, as documented, or the message the live refusal carried,
+    # "Provider returned error". Its status is then the provider's, not a statement about this
+    # account or this key. An error object inside a 200 is read the same way unless it names
+    # one of OpenRouter's own sources. A refusal whose body could not be read says nothing
+    # either way: the key's own state is read from GET /api/v1/key, where a refusal halts.
+    marked = bool(meta.get("provider_name") or meta.get("provider_code") or meta.get("raw")) or lowered.startswith("provider returned error")
+    from_provider = accepted or marked
+    unreadable = not error or bool(error.get("not_json"))
+    own_source = bool(limit_source) and str(limit_source).lower().startswith("openrouter")
     if http == 401:
+        if from_provider or unreadable:
+            return ORError(RETRYABLE, message, detail="provider_auth" if from_provider else "unreadable_refusal", **common)
         return ORError(AUTH, message, **common)
     if http == 402 or limit_source:
+        # Whose limit it is decides what it means. OpenRouter documents three sources for a 402,
+        # all the account's own. A source that is not OpenRouter's, such as the undocumented
+        # `upstream_provider_shared_pool` the first live preflight met, is read as the
+        # provider's under any status but 401, which the marks above decide: that endpoint did
+        # not serve, and the account's credit is not what was refused. A 402 that names no
+        # source but carries a provider's marks is read the same way.
         if limit_source == "openrouter_in_flight_budget":
             return ORError(RETRYABLE, message, detail="in_flight_budget", **common)
+        if (limit_source and not own_source) or (not limit_source and from_provider):
+            return ORError(RETRYABLE, message, detail="provider_limit", **common)
+        if not limit_source and unreadable:
+            return ORError(RETRYABLE, message, detail="unreadable_refusal", **common)
         return ORError(CREDIT, message, **common)
     if "data policy" in lowered or "privacy" in lowered and "endpoint" in lowered:
         return ORError(DATA_POLICY, message, **common)
@@ -196,7 +222,7 @@ def _error_body(resp, deadline: float) -> dict | None:
     try:
         parsed = json.loads(raw.decode("utf-8", "replace"))
     except ValueError:
-        return {"message": f"HTTP {resp.status} with a non-JSON body"}
+        return {"message": f"HTTP {resp.status} with a non-JSON body", "not_json": True}
     if isinstance(parsed, dict) and isinstance(parsed.get("error"), dict):
         return parsed["error"]
     if isinstance(parsed, dict) and "message" in parsed:
@@ -251,14 +277,14 @@ def text_of(content) -> str:
 def _normalize(body: dict, elapsed: float) -> dict:
     """A complete chat completion as the harness records it, or an error."""
     if isinstance(body.get("error"), dict):
-        raise classify(_code(body["error"], 502), body["error"])
+        raise classify(_code(body["error"], 502), body["error"], accepted=True)
     choices = body.get("choices") or []
     usage = body.get("usage") if isinstance(body.get("usage"), dict) else None
     if not choices:
         raise ORError(RETRYABLE, "the answer carried no choice", http=200, detail="empty_choice", usage=usage)
     choice = choices[0]
     if isinstance(choice.get("error"), dict):
-        raise classify(_code(choice["error"], 502), choice["error"])
+        raise classify(_code(choice["error"], 502), choice["error"], accepted=True)
     message = choice.get("message") or {}
     finish = choice.get("finish_reason")
     if finish == "error":
@@ -335,7 +361,7 @@ def _read_stream(resp, deadline: float) -> dict:
         if isinstance(chunk.get("usage"), dict):
             body["usage"] = chunk["usage"]
         if isinstance(chunk.get("error"), dict):
-            err = classify(_code(chunk["error"], 502), chunk["error"])
+            err = classify(_code(chunk["error"], 502), chunk["error"], accepted=True)
             err.usage = body.get("usage")
             raise err
         for choice in chunk.get("choices") or []:
