@@ -283,7 +283,8 @@ basis is "measured" when the value was computed from warehouse rows with the que
 - **Halts.** A refused key or a spent credit limit or balance stops the
   batch with one line, and the same command continues it once the cause
   is cleared. The spend cap stops it for good: the same command stops
-  again at once.
+  again at once. A refusal that names a limit of a provider's own is
+  not the account's and is not a halt (Section 11).
 - **A stop a person asks for** (Control-C, or a TERM signal) ends the
   batch after the unit in hand, so no call is cut in flight. A second
   one ends it without waiting for the unit: at once during a model
@@ -462,7 +463,25 @@ measured against the live API before the preflight.
 - The router's metadata: the header `X-OpenRouter-Metadata: enabled`.
   (`https://openrouter.ai/docs/guides/features/router-metadata`)
 - Errors carry `error.metadata.error_type`; a 402 carries
-  `limit_source`, and only `openrouter_in_flight_budget` is transient.
+  `limit_source`. The documentation names three sources, all the
+  account's own: `openrouter_in_flight_budget` is transient, and
+  `openrouter_credits` and `openrouter_key_limit` halt the batch. The
+  first live preflight met a fourth the documentation does not name,
+  `upstream_provider_shared_pool`, in one endpoint's probe, with the
+  message "Provider returned error", while the account had spent three
+  cents. The line it printed carried no status; the probe's journal row
+  does. It is read as the provider's. A refusal whose source is not
+  OpenRouter's, a 401 aside, or a 402 that names no source and carries a
+  provider's marks, is that endpoint's failure, never a halt: the
+  preflight tries the next endpoint, and the batch counts it toward the
+  arm's breaker. A provider's marks are its name, its own code, or its
+  raw text in the error's metadata, or that message. A 401 is read by
+  those marks, not by a source. A 401 or 402 that arrives as an error
+  object inside a 200 and names none of OpenRouter's own sources, and a
+  401 or 402 whose body cannot be read, are read as the endpoint's
+  failure too. The key itself is read from `GET /api/v1/key` at the
+  batch's start and after every 25 answered calls, where a refusal
+  halts.
   Three types are the model's own stop and are read as results:
   `max_tokens_exceeded`, `refusal`, and `content_policy_violation`.
   `token_limit_exceeded` is a budget OpenRouter enforces and halts the
