@@ -18,10 +18,11 @@ call, at the step cap, or at the token cap.
 
 Part A calls are not streamed, so each assistant message arrives whole and
 is sent back as the documentation asks (content, tool calls, and any
-reasoning the provider returned). One thing differs, on purpose: a tool
-call whose arguments do not parse goes back with empty arguments, so a
-host that re-reads earlier turns cannot refuse the request and hide the
-model's misstep (see _carryable).
+reasoning the provider returned). Two things differ, on purpose: a tool
+call whose arguments do not parse goes back with empty arguments, and a
+tool name that is not a legal function name goes back as
+invalid_tool_name, so a host that re-reads earlier turns cannot refuse
+the request and hide the model's misstep (see _carryable).
 """
 
 from __future__ import annotations
@@ -64,6 +65,37 @@ class Surface:
 
 class SurfaceDrift(RuntimeError):
     """The server did not present the surface the key pins."""
+
+
+class _Interrupts:
+    """Where the stop request that ends the batch now may land.
+
+    A signal's handler runs wherever the main thread happens to be. Inside a conversation
+    that is often the event loop's own machinery or one of the server client's tasks, and
+    an interrupt raised there is wrapped, swallowed, or printed by code that is not this
+    harness's: which one depends on the machine's timing. So the handler raises only while
+    this harness's own synchronous code runs (`open`). Anywhere else it leaves a mark
+    (`asked`), and the conversation honors the mark at its next step, from its own frame.
+    """
+
+    open = True
+    asked = False
+
+
+INTERRUPTS = _Interrupts()
+
+
+def interrupt_now() -> None:
+    """For the batch's signal handler, on the request that ends the batch now."""
+    if INTERRUPTS.open:
+        raise KeyboardInterrupt
+    INTERRUPTS.asked = True
+
+
+def _honor_interrupt() -> None:
+    if INTERRUPTS.asked:
+        INTERRUPTS.asked = False
+        raise KeyboardInterrupt
 
 
 async def open_server(stack: AsyncExitStack) -> tuple[ClientSession, Surface]:
@@ -280,8 +312,9 @@ async def converse(
     if stop is not None:
         raise stop
     if end is None:
-        # The conversation was cancelled under us (an interrupt reached the loop, and the
-        # server's own task group took the cancellation in). The unit stays open.
+        # The conversation was cancelled under us, and the server's own task group took the
+        # cancellation in. The batch's stop handler no longer causes this (see INTERRUPTS);
+        # the rule stays for any other canceller. The unit stays open.
         raise asyncio.CancelledError()
     return end
 
@@ -302,6 +335,7 @@ async def _body(stack, uid, attempt, arm_cfg, fixture, journal, api_key, spend, 
         if journal.first("unit_start") is None:
             journal.append("unit_start", unit=uid, attempt=attempt, part="A", arm=arm_cfg["id"], fixture=fixture["id"], head=head)
         return journal.append("unit_end", status="technical_failure", cls="server_start", message=scrub(exc), **summarize(journal))
+    _honor_interrupt()  # a request that arrived while the server was starting
     user = fixture["question"] + config.USER_SUFFIX
     if journal.first("unit_start") is None:
         journal.append(
@@ -336,8 +370,16 @@ async def _body(stack, uid, attempt, arm_cfg, fixture, journal, api_key, spend, 
             body = request_body(arm_cfg, messages, surface.definitions)
             # The model call runs here, in the loop's own thread, on purpose: the server is idle
             # while the model answers, and with no worker thread an interrupt leaves nothing
-            # running behind the batch's back.
-            row = caller.call(n, body, config.A_MAX_TOKENS)
+            # running behind the batch's back. It is also the one place in a conversation where
+            # an interrupt may be raised as it arrives: this is the harness's own blocking code.
+            prior = INTERRUPTS.open
+            INTERRUPTS.open = True
+            try:
+                _honor_interrupt()  # a mark left since the last step: honored before the call leaves
+                row = caller.call(n, body, config.A_MAX_TOKENS)
+            finally:
+                INTERRUPTS.open = prior
+            _honor_interrupt()
             message = dict(row.get("message") or {})
             calls = _normalize_tool_calls(message, n)
             messages.append(orclient.echo_message({**message, "tool_calls": _carryable(calls)}))
@@ -371,6 +413,7 @@ async def _body(stack, uid, attempt, arm_cfg, fixture, journal, api_key, spend, 
                         **outcome,
                     )
                 messages.append({"role": "tool", "tool_call_id": tc["id"], "content": done["content"]})
+                _honor_interrupt()  # a request that arrived during the tool call: its row is written
             if tokens > config.A_TOKEN_CAP:
                 return journal.append("unit_end", status="token_cap", final_text="", **summarize(journal))
         return journal.append("unit_end", status="step_cap", final_text="", **summarize(journal))
@@ -405,6 +448,12 @@ def close_lost(journal: Journal, spend: Spend | None = None) -> int:
 def run_unit(
     uid, attempt, arm_cfg, fixture, journal, api_key, spend, *, head, notify=lambda line: None, sleep=time.sleep, deadline_s=None, max_tries=None
 ) -> dict:
-    return asyncio.run(
-        converse(uid, attempt, arm_cfg, fixture, journal, api_key, spend, head=head, notify=notify, sleep=sleep, deadline_s=deadline_s, max_tries=max_tries)
-    )
+    INTERRUPTS.open, INTERRUPTS.asked = False, False
+    try:
+        end = asyncio.run(
+            converse(uid, attempt, arm_cfg, fixture, journal, api_key, spend, head=head, notify=notify, sleep=sleep, deadline_s=deadline_s, max_tries=max_tries)
+        )
+    finally:
+        INTERRUPTS.open = True
+    _honor_interrupt()  # a request that arrived while the server was closing: the unit has its row
+    return end
