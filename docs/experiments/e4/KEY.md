@@ -58,12 +58,14 @@ this use case needs. Section 8 fixes how the result is read against it.
   a JSON object, or a tool call that runs past the host's 120 seconds
   get the error text a host would return, and the conversation goes on;
   after such a timeout the harness starts a fresh server, because the
-  old one is still busy. Two things are changed on the way, both
-  recorded as the model made them: a tool call whose arguments do not
-  parse goes back to the model's host with empty arguments, because a
-  host that re-reads earlier turns would refuse the whole request; and
-  this machine's own path prefixes in a tool's text are replaced with
-  `<repo>` and `<home>` before the model or the ledger sees them.
+  old one is still busy. Three things are changed on the way. A tool
+  call whose arguments do not parse goes back to the model's host with
+  empty arguments, and a tool name that is not a legal function name
+  goes back as `invalid_tool_name`, because a host that re-reads
+  earlier turns would refuse the whole request; the ledger keeps both
+  as the model made them. And this machine's own path prefixes in a
+  tool's text are replaced with `<repo>` and `<home>` before the model
+  or the ledger sees them.
 - **Part B's adapter** (`e4/proposer.py`). Each run is head's
   `run_proposer`, unchanged, with an injected client that sends the call
   to OpenRouter's chat completions route as a structured-output request
@@ -284,7 +286,10 @@ basis is "measured" when the value was computed from warehouse rows with the que
   again at once.
 - **A stop a person asks for** (Control-C, or a TERM signal) ends the
   batch after the unit in hand, so no call is cut in flight. A second
-  one ends it at once. The same command continues it.
+  one ends it without waiting for the unit: at once during a model
+  call, a wait, or a proposer run, and at the conversation's next step
+  otherwise. A tool call or a server start in hand finishes first,
+  within its own time bound. The same command continues it.
 - **What the model does is the model's result:** malformed tool
   arguments, a call to an unknown tool, an invented column, a missing
   answer line, reasoning with no content.
