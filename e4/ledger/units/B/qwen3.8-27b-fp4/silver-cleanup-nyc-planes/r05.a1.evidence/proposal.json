@@ -1,0 +1,160 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "3322 distinct values across 3322 rows with null_rate 0.0; samples show US-style aircraft registration codes (N10156, N102UW, N103US). Serves as the declared grain key.",
+      "required": true,
+      "source_column": "tailnum",
+      "target_name": "tailnum"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "DECIMAL(38,9) with all samples integral (min 1956.0, max 2013.0, distinct_count 46); cast to INTEGER. null_rate 0.021 (70 of 3322 rows null) retained as nullable.",
+      "required": false,
+      "source_column": "year",
+      "target_name": "year"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "3 distinct values (Fixed wing multi engine, Fixed wing single engine, Rotorcraft) with null_rate 0.0 and null_count 0; kept as VARCHAR.",
+      "required": true,
+      "source_column": "type",
+      "target_name": "type"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "35 distinct values (AGUSTA SPA, AIRBUS, BEECH, BELL, BOEING) with null_rate 0.0 and null_count 0; kept as VARCHAR.",
+      "required": true,
+      "source_column": "manufacturer",
+      "target_name": "manufacturer"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "127 distinct values (150, 172E, 172M, 210-5(205), 421C) with null_rate 0.0 and null_count 0; kept as VARCHAR.",
+      "required": true,
+      "source_column": "model",
+      "target_name": "model"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "4 distinct integral values (1.0, 2.0, 3.0, 4.0) in DECIMAL(38,9) with null_rate 0.0; cast to INTEGER.",
+      "required": true,
+      "source_column": "engines",
+      "target_name": "engines"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "48 distinct integral values (min 2.0, max 450.0) in DECIMAL(38,9) with null_rate 0.0; cast to INTEGER.",
+      "required": true,
+      "source_column": "seats",
+      "target_name": "seats"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "13 distinct integral values (min 90.0, max 432.0) in DECIMAL(38,9); cast to INTEGER. null_rate 0.993 (3299 of 3322 rows null) — sparsely populated, retained as nullable.",
+      "required": false,
+      "source_column": "speed",
+      "target_name": "speed"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "6 distinct values (4 Cycle, Reciprocating, Turbo-fan, Turbo-jet, Turbo-prop, Turbo-shaft) with null_rate 0.0 and null_count 0; kept as VARCHAR.",
+      "required": true,
+      "source_column": "engine",
+      "target_name": "engine"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Airbyte capture identifier (is_airbyte_metadata: true, 3322 distinct UUIDs); pipeline artifact, not a business column.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Airbyte extraction timestamp (is_airbyte_metadata: true, single value 2026-09-02T23:26:22); capture metadata, not a business column.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "Airbyte metadata JSON (is_airbyte_metadata: true, single value '{}'); capture metadata, not a business column.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "dataset.row_count is 3322 and dataset.duplicate_row_rate is 0.0; no exact duplicate rows exist in bronze, so no deduplication step is required.",
+      "value": "none-zero-duplicate-rate"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "tailnum has 3322 distinct values across 3322 rows (one row per registration), making it the smallest set that identifies one aircraft record. Declared as the contract primary key and error-severity uniqueness rule.",
+      "value": "tailnum-single-registration"
+    },
+    {
+      "key": "decisionSparseSpeed",
+      "rationale": "speed has null_rate 0.993 (3299 of 3322 rows null); the 23 non-null values are integral (90–432) and the column is sparsely populated but business-meaningful (cruise speed in knots). Retained as nullable rather than dropped.",
+      "value": "retained-nullable-99pct-null"
+    },
+    {
+      "key": "decisionAirbyteColumnsDropped",
+      "rationale": "Three columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta) carry is_airbyte_metadata: true and are dropped; they are connector plumbing, not source business fields.",
+      "value": "excluded-capture-artifacts"
+    },
+    {
+      "key": "decisionIntegralCasts",
+      "rationale": "year, engines, seats, and speed all land as DECIMAL(38,9) but every sample value is integral (no fractional component); cast to INTEGER to match the logical domain.",
+      "value": "decimal-to-integer-strict"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "tailnum"
+  ],
+  "limitations": "Cruise speed (speed) is null in 3299 of 3322 rows (99.3%), leaving only 23 populated values; analyses depending on speed will be effectively empty. Build year is null in 70 rows (2.1%). No temporal dimension beyond the single extraction snapshot exists (the source is a point-in-time registry pull). The three Airbyte metadata columns were dropped, so extract-time auditing is not available at this layer.",
+  "purpose": "Silver cleaned registry of New York City area aircraft, one row per tail-number registration, carrying type, manufacturer, model, engine count, seats, cruise speed, and engine type. Feeds downstream analytics on fleet composition, airspace workload, and aviation safety queries scoped to the NYC region.",
+  "target_table": "silver_nyc_planes",
+  "usage": "Read one row per tailnum. Filter on type, manufacturer, model, engine, seats, or year for fleet segmentation. The speed column is null for 99.3% of rows; consumers that require speed must filter with WHERE speed IS NOT NULL. The year column is null for 2.1% of rows; consumers that need a build year must handle that null explicitly. No exact duplicate rows are expected after cleanup."
+}

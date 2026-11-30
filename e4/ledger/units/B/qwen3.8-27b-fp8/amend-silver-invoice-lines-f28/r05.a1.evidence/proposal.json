@@ -1,0 +1,140 @@
+{
+  "changes": [
+    {
+      "after": "true",
+      "before": "false",
+      "column": "captured_at",
+      "kind": "required_change",
+      "rationale": "Operator intent: the incremental path has landed and every row carries captured_at. Fresh profile confirms null_rate 0.0 over 44,721 rows. The F-28 follow-up declared at v1.2.0 (tighten to required once the incremental path lands and the column is proven populated) is now satisfied; this amendment applies that follow-up."
+    },
+    {
+      "after": "Capture timestamp carried forward from the bronze landing (_airbyte_extracted_at): when the surviving line's earliest capture entered the pipeline. The incremental watermark the gold layer builds on (Record 008 part two, D-38). Required because the incremental path is live and every surviving line carries a populated capture timestamp; a null here would indicate a broken extraction and must fail the build.",
+      "before": "Capture timestamp carried forward from the bronze landing (_airbyte_extracted_at): when the surviving line's earliest capture entered the pipeline. The incremental watermark the gold layer builds on (Record 008 part two, D-38). Enters optional under the F-28 rule; the declared follow-up tightens it to required once the incremental path lands and the column is proven populated. v1.2.0 adds this column and changes nothing else.",
+      "column": "captured_at",
+      "kind": "description_change",
+      "rationale": "Operator intent asks that the description say why captured_at is required now. The new text removes the forward-looking F-28 follow-up language (now satisfied) and states the present-tense reason: the incremental path is live and the column is populated on every row."
+    }
+  ],
+  "columns": [
+    {
+      "description": "Invoice number, kept as text (identifiers are text; Session D rule). A leading C marks a cancellation invoice; see is_cancellation.",
+      "logical_type": "string",
+      "name": "invoice_id",
+      "physical_type": "VARCHAR",
+      "rationale": "Unchanged from committed contract; profile confirms VARCHAR, null_rate 0.0.",
+      "required": true
+    },
+    {
+      "description": "True when invoice_id carries the C cancellation prefix. Decision: cancellations are retained and flagged, not dropped, so conservation arithmetic against bronze stays auditable; exclusion is a consumer decision made at the mapping contract, not silently here.",
+      "logical_type": "boolean",
+      "name": "is_cancellation",
+      "physical_type": "BOOLEAN",
+      "rationale": "Unchanged from committed contract; profile confirms BOOLEAN, null_rate 0.0.",
+      "required": true
+    },
+    {
+      "description": "Product code as landed, kept as text; alphanumeric suffixes and non-product adjustment codes (for example POST, M) occur.",
+      "logical_type": "string",
+      "name": "stock_code",
+      "physical_type": "VARCHAR",
+      "rationale": "Unchanged from committed contract; profile confirms VARCHAR, null_rate 0.0.",
+      "required": true
+    },
+    {
+      "description": "Product description, whitespace-trimmed. Null rate 0.005041 at profile v0001; nulls retained rather than imputed.",
+      "logical_type": "string",
+      "name": "product_description",
+      "physical_type": "VARCHAR",
+      "rationale": "Unchanged from committed contract; profile confirms VARCHAR, null_rate 0.005098 (consistent with committed tolerance).",
+      "required": false
+    },
+    {
+      "description": "Units on the line, cast from DECIMAL(38,9) to INTEGER. Negative values occur both on cancellation-invoice lines and on zero-unit-price stock-adjustment lines; consumers must not infer cancellation from negative quantity alone.",
+      "logical_type": "integer",
+      "name": "quantity",
+      "physical_type": "INTEGER",
+      "rationale": "Unchanged from committed contract; profile confirms INTEGER, null_rate 0.0.",
+      "required": true
+    },
+    {
+      "description": "Invoice timestamp. Decision: strict cast from the VARCHAR landing (\"YYYY-MM-DD HH:MM:SS\"); an unparseable value fails the build loudly rather than becoming a silent null. On within-invoice clock-drift duplicates the earliest scan tick wins (min).",
+      "logical_type": "date",
+      "name": "invoiced_at",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Unchanged from committed contract; profile confirms TIMESTAMP, null_rate 0.0.",
+      "required": true
+    },
+    {
+      "description": "Unit price in sterling, cast from DECIMAL(38,9). Observed range 0.00 to 1998.49 at v0001. Decision: zero-price lines (freebies and adjustments) are retained; negative prices are contract-invalid.",
+      "logical_type": "number",
+      "name": "unit_price",
+      "physical_type": "DECIMAL(10,2)",
+      "rationale": "Unchanged from committed contract; profile confirms DECIMAL(10,2), null_rate 0.0.",
+      "required": true
+    },
+    {
+      "description": "Customer identifier, cast DECIMAL(38,9) to INTEGER (integral min, max, and samples, 12346 to 18287 at v0001). Decision: the 0.29778 bronze null rate is retained as null (guest or unregistered checkouts), not dropped and not imputed.",
+      "logical_type": "integer",
+      "name": "customer_id",
+      "physical_type": "INTEGER",
+      "rationale": "Unchanged from committed contract; profile confirms INTEGER, null_rate 0.300664 (consistent with committed tolerance).",
+      "required": false
+    },
+    {
+      "description": "Customer country as landed (24 distinct at v0001).",
+      "logical_type": "string",
+      "name": "country",
+      "physical_type": "VARCHAR",
+      "rationale": "Unchanged from committed contract; profile confirms VARCHAR, null_rate 0.0.",
+      "required": true
+    },
+    {
+      "description": "Capture timestamp carried forward from the bronze landing (_airbyte_extracted_at): when the surviving line's earliest capture entered the pipeline. The incremental watermark the gold layer builds on (Record 008 part two, D-38). Required because the incremental path is live and every surviving line carries a populated capture timestamp; a null here would indicate a broken extraction and must fail the build.",
+      "logical_type": "date",
+      "name": "captured_at",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Required tightened from false to true per operator intent (incremental path landed) and fresh profile measuring null_rate 0.0 over 44,721 rows. Description updated to state the new required rationale.",
+      "required": true
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionCapturedAtRequired",
+      "rationale": "The incremental path is live; fresh profile measures captured_at at null_rate 0.0 over 44,721 rows. The F-28 follow-up declared at v1.2.0 is now satisfied, and the column is promoted to required.",
+      "value": "tightened-on-incremental-landing"
+    }
+  ],
+  "grain_keys": [
+    "invoice_id",
+    "stock_code",
+    "quantity",
+    "unit_price"
+  ],
+  "limitations": "Exact duplicate bronze rows (rate 0.011188 at profile v0001) are treated as capture artifacts and excluded, so identical legitimate re-scans are indistinguishable and also excluded; the residual grain is the distinct line. Rows identical in every business column except invoicedate are the same capture artifact seen across a register clock tick (one pair at v0001, invoice 492807, one minute apart); they collapse to one line and the earliest timestamp is retained. customer_id is null on 29.778% of bronze rows at v0001 (guest or unregistered checkouts); those rows are retained with customer_id null.",
+  "proposed_version": "1.3.0",
+  "purpose": "The cleaned, typed, one-row-per-invoice-line view of the Online Retail II sample: the first contracted silver table and the sole silver input to the gold unified event star.",
+  "quality_rules": [
+    {
+      "column": "",
+      "kind": "row_count_positive",
+      "rationale": "Committed rule: table is never empty; the committed sample yields tens of thousands of surviving lines.",
+      "values": []
+    },
+    {
+      "column": "",
+      "kind": "grain_unique",
+      "rationale": "Committed rule: no duplicate (invoice_id, stock_code, quantity, unit_price) combinations; error-severity twin of the primaryKey-flag composite test.",
+      "values": []
+    },
+    {
+      "column": "unit_price",
+      "kind": "non_negative",
+      "rationale": "Committed rule: unit price is never negative; negative prices are contract-invalid.",
+      "values": []
+    }
+  ],
+  "stance": "amend",
+  "target_schema": "silver",
+  "target_table": "silver_invoice_lines",
+  "usage": "Read silver.silver_invoice_lines for line-level retail sales analysis. Cancellation lines are RETAINED and flagged (is_cancellation); consumers aggregating revenue must filter or net them deliberately. Zero-price lines are retained."
+}

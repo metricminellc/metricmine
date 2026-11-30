@@ -1,0 +1,176 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0 with 2,330 distinct values across 45,228 rows confirms a non-nullable invoice identifier; samples show 6-digit numeric strings (e.g. '489434') but the column is kept as VARCHAR because all 2,330 distinct values cannot be verified as purely numeric from the 10 sampled.",
+      "required": true,
+      "source_column": "invoice",
+      "target_name": "invoice"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0 with 3,141 distinct values; samples include letter-suffixed codes such as '10002R', '10123C', and '10123G', confirming the column must remain VARCHAR.",
+      "required": true,
+      "source_column": "stockcode",
+      "target_name": "stockcode"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.005041 (228 nulls out of 45,228 rows) makes this a nullable free-text product description; samples show leading and trailing whitespace (e.g. ' 3 STRIPEY MICE FELTCRAFT') which is retained as-is.",
+      "required": false,
+      "source_column": "description",
+      "target_name": "description"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "All 10 sample values are integral (-1395.0 through -504.0) with min -1395.0 and max 5184.0, justifying a cast from DECIMAL(38,9) to INTEGER; null_rate 0.0 confirms the column is non-nullable.",
+      "required": true,
+      "source_column": "quantity",
+      "target_name": "quantity"
+    },
+    {
+      "action": "rename_and_cast",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "All 10 samples follow the 'YYYY-MM-DD HH:MM:SS' pattern (e.g. '2009-12-01 07:45:00'), supporting a VARCHAR-to-TIMESTAMP cast; null_rate 0.0 makes the column non-nullable. Renamed to snake_case invoice_date.",
+      "required": true,
+      "source_column": "invoicedate",
+      "target_name": "invoice_date"
+    },
+    {
+      "action": "keep",
+      "logical_type": "number",
+      "null_handling": "not_applicable",
+      "physical_type": "DECIMAL(38,9)",
+      "rationale": "null_rate 0.0 with 295 distinct values, min 0.0 and max 1998.49; samples show two-decimal prices (0.04–0.18). Retained at source type DECIMAL(38,9) because the full set of 295 distinct values cannot all be verified for decimal precision from 10 samples.",
+      "required": true,
+      "source_column": "price",
+      "target_name": "price"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "All 10 sample values are integral (12346.0–12437.0, min 12346.0, max 18287.0), justifying a cast from DECIMAL(38,9) to INTEGER; null_rate 0.29778 (13,468 nulls) marks the column as sparsely populated and nullable.",
+      "required": false,
+      "source_column": "customer_id",
+      "target_name": "customer_id"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0 with 24 distinct values (e.g. 'Australia', 'France', 'Germany'), a small closed vocabulary kept as VARCHAR.",
+      "required": true,
+      "source_column": "country",
+      "target_name": "country"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Profile marks is_airbyte_metadata true; this is a capture-tool UUID (45,228 distinct values) with no business meaning and is excluded from the silver table.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Profile marks is_airbyte_metadata true; only 2 distinct extraction timestamps ('2026-07-27T10:24:46', '2026-07-27T10:24:47') indicate a single batch load with no business value.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "Profile marks is_airbyte_metadata true; the single distinct value '{}' is an empty metadata object with no business content.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "duplicate_row_rate 0.011188 across 45,228 rows indicates roughly 505 exact-duplicate rows in bronze; a row is removed only when all eight business columns match an existing row.",
+      "value": "removed-on-full-business-row-match"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "The table is an invoice line-item detail; invoice (2,330 distinct), stockcode (3,141 distinct), and invoice_date (2,004 distinct) together identify one line entry. A human should verify uniqueness in the warehouse before approval.",
+      "value": "invoice-stockcode-invoice-date"
+    },
+    {
+      "key": "decisionDropAirbyteMetadata",
+      "rationale": "Three columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta) carry is_airbyte_metadata true and are Airbyte capture-tool columns with no business meaning.",
+      "value": "excluded-as-capture-artifacts"
+    },
+    {
+      "key": "decisionNullCustomerId",
+      "rationale": "customer_id is null in 13,468 of 45,228 rows (29.8%); the null is retained rather than failing the build because the absence likely reflects a walk-in or unlinked sale.",
+      "value": "retained-nullable"
+    },
+    {
+      "key": "decisionNullDescription",
+      "rationale": "description is null in 228 of 45,228 rows (0.5%); retained as nullable free text.",
+      "value": "retained-nullable"
+    },
+    {
+      "key": "decisionCastQuantityToInteger",
+      "rationale": "Every quantity sample is integral (min -1395.0, max 5184.0, 233 distinct values) so the DECIMAL(38,9) landed type is narrowed to INTEGER.",
+      "value": "decimal-to-integer"
+    },
+    {
+      "key": "decisionCastInvoicedateToTimestamp",
+      "rationale": "All 10 invoicedate samples follow 'YYYY-MM-DD HH:MM:SS' (2,004 distinct values), supporting a VARCHAR-to-TIMESTAMP cast; the column is renamed to snake_case invoice_date.",
+      "value": "varchar-to-timestamp"
+    },
+    {
+      "key": "decisionCastCustomerIdToInteger",
+      "rationale": "Every customer_id sample is integral (min 12346.0, max 18287.0, 1,045 distinct values) so the DECIMAL(38,9) landed type is narrowed to INTEGER.",
+      "value": "decimal-to-integer"
+    }
+  ],
+  "dedupe_keys": [
+    "invoice",
+    "stockcode",
+    "description",
+    "quantity",
+    "invoice_date",
+    "price",
+    "customer_id",
+    "country"
+  ],
+  "dedupe_strategy": "exact_duplicates",
+  "grain_keys": [
+    "invoice",
+    "stockcode",
+    "invoice_date"
+  ],
+  "limitations": "Three Airbyte metadata columns were dropped. customer_id is null in 29.8% of rows and description in 0.5%; these nulls are retained, not imputed. The quantity and customer_id columns were cast from DECIMAL to INTEGER based on integral samples (233 and 1,045 distinct values respectively); if the full distinct sets contain fractional entries the cast will fail at load. The invoice column was kept as VARCHAR because all 2,330 distinct values could not be verified as purely numeric from 10 samples. Description values may carry leading or trailing whitespace.",
+  "purpose": "Silver-cleansed line-item detail for the Online Retail II invoice stream. Each row represents one stock-code entry on one invoice, supporting sales reporting, inventory movement analysis, and customer-level revenue rollups.",
+  "target_table": "silver_online_retail_ii",
+  "usage": "Read one row as one invoiced line item. Join on invoice to reconstruct a full invoice, or on customer_id for per-customer totals (handle the 29.8% null customer_id rows deliberately—filter or bucket them as 'unknown'). Filter on invoice_date for time-series analysis. Exact-row deduplication has been applied; no further dedup is needed. Quantity can be negative (returns); filter or negate accordingly."
+}

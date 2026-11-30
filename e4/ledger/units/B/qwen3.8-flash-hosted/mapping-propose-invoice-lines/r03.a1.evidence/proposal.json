@@ -1,0 +1,99 @@
+{
+  "aggregations": [],
+  "category_description": "Each row represents one product line invoiced at a timestamp, describing the invoice, product, quantity, unit price, customer, country, and cancellation status.",
+  "category_name": "invoice_lines",
+  "degenerate_identifiers": [
+    {
+      "name": "line_identity",
+      "of": [
+        "invoice_id",
+        "stock_code",
+        "invoiced_at"
+      ],
+      "source": "derived"
+    }
+  ],
+  "entity_group": "invoice_lines",
+  "fields": [
+    {
+      "description": "Samples like 489434 and 489435 are zero-null invoice identifiers, so this field labels an invoice rather than measuring it.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "invoice_id",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "The profile's false and true distinct_values show a categorical flag, so this field is a dimension.",
+      "logical_type": "boolean",
+      "mapping_role": "dimension",
+      "name": "is_cancellation",
+      "physical_type": "BOOLEAN",
+      "required": true
+    },
+    {
+      "description": "Samples like 10002 and 10002R are zero-null product codes, so this field labels an item rather than measuring it.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "stock_code",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Samples like 11 PC CERAMIC TEA SET POLKADOT are textual product labels, and null_rate 0.005098 makes this nullable, likely when descriptions are missing.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "product_description",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Samples like -1395 and -1043 and min/max -1395/5184 show a numeric quantity that is added or compared across invoice lines.",
+      "logical_type": "integer",
+      "mapping_role": "measure",
+      "name": "quantity",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Samples like 2009-12-01T07:45:00 and 2009-12-01T07:46:00 timestamp each line event at minute resolution.",
+      "logical_type": "date",
+      "mapping_role": "time",
+      "name": "invoiced_at",
+      "physical_type": "TIMESTAMP",
+      "required": true
+    },
+    {
+      "description": "Samples like 0.04 and 0.06 and max 1998.49 show a numeric price that can be compared or aggregated across lines.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "unit_price",
+      "physical_type": "DECIMAL(10,2)",
+      "required": true
+    },
+    {
+      "description": "Samples like 12346 and 12349 are integer identifiers stored as numbers, and null_rate 0.300664 indicates customers can be missing, so this field is a nullable dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "customer_id",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Samples like Australia and Austria are zero-null textual market labels, so this field is a dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "country",
+      "physical_type": "VARCHAR",
+      "required": true
+    }
+  ],
+  "grain_rationale": "The profile reports row_count=44721 and duplicate_row_rate=0.0, supporting a transaction grain because each source row appears as a distinct invoice-line event rather than a roll-up. No single column has distinct_count equal to row_count, so the proposal uses a derived line_identity over invoice_id, stock_code, and invoiced_at to identify each line event; because duplicate_row_rate=0.0, exact duplicate rows are not present to absorb, and the tuple is intended to distinguish rows by invoice, product, and timestamp.",
+  "grain_type": "transaction",
+  "limitations": "The mapping only names fields and declares transactional grain; it does not define a table, view, transformations, filters, quality rules, ownership, or access policy, and consumers must decide how to handle is_cancellation rows, nullable customer_id with null_rate 0.300664, and nullable product_description with null_rate 0.005098.",
+  "purpose": "This mapping declares silver.silver_invoice_lines as the invoice_lines fact category, assigning field roles, time grain, and line identity so the modeling engine can render a gold mapping contract.",
+  "source_table": "silver.silver_invoice_lines",
+  "time_column": "invoiced_at",
+  "time_grain": "minute",
+  "usage": "The proposal is used by deterministic rendering to produce the ODCS contract draft, then schema validation, datacontract lint, and human review before approval; nothing proposed here executes."
+}

@@ -1,0 +1,224 @@
+{
+  "columns": [
+    {
+      "action": "rename",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_count 0 and null_rate 0.0 with distinct_count 4000; samples are ORD-100001 etc, so keep as required order identifier.",
+      "required": true,
+      "source_column": "Order ID",
+      "target_name": "order_id"
+    },
+    {
+      "action": "rename",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "null_count 0 and null_rate 0.0 with distinct_count 7 and values 1-7; keep as integer line number.",
+      "required": true,
+      "source_column": "LineNo",
+      "target_name": "line_no"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_count 0 and null_rate 0.0 with distinct_count 320; samples include 10002 and 84029E, so keep code as text.",
+      "required": true,
+      "source_column": "sku",
+      "target_name": "sku"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "null_count 10 and null_rate 0.002; samples include -3, 2.0, and three, so keep mixed quantity as text.",
+      "required": false,
+      "source_column": "qty",
+      "target_name": "qty"
+    },
+    {
+      "action": "keep",
+      "logical_type": "number",
+      "null_handling": "not_applicable",
+      "physical_type": "DECIMAL(38,9)",
+      "rationale": "null_count 0 and null_rate 0.0 with min -5.0, max 1250.0, distinct_count 212; retain numeric price.",
+      "required": true,
+      "source_column": "unit_price",
+      "target_name": "unit_price"
+    },
+    {
+      "action": "cast",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "null_count 0 and null_rate 0.0 with samples like 2024-01-05 09:15:00, so ISO-shaped text supports TIMESTAMP.",
+      "required": true,
+      "source_column": "order_ts",
+      "target_name": "order_ts"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "null_count 1320 and null_rate 0.264; samples include 01/07/2024, 2024-1-9, Jan 9 2024, and TBD, so keep mixed date text.",
+      "required": false,
+      "source_column": "ship_date",
+      "target_name": "ship_date"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "null_count 4850 and null_rate 0.97; retain sparse customer_email values without imputation.",
+      "required": false,
+      "source_column": "customer_email",
+      "target_name": "customer_email"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "null_count 3050 and null_rate 0.61; samples include truncated text and instruction-like text, so retain as untrusted free text.",
+      "required": false,
+      "source_column": "notes",
+      "target_name": "notes"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_count 0 and null_rate 0.0 with distinct_values CANCELLED, Shipped, cancelled, pending, shipped; keep raw status.",
+      "required": true,
+      "source_column": "status",
+      "target_name": "status"
+    },
+    {
+      "action": "cast",
+      "logical_type": "boolean",
+      "null_handling": "retain_null",
+      "physical_type": "BOOLEAN",
+      "rationale": "null_count 60 and null_rate 0.012 with distinct_values Y, N, no, yes; cast to boolean while retaining nulls.",
+      "required": false,
+      "source_column": "is_gift",
+      "target_name": "is_gift"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_count 0 and null_rate 0.0 with distinct_count 1 value legacy_pos; retain source lineage.",
+      "required": true,
+      "source_column": "source_system",
+      "target_name": "source_system"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "is_airbyte_metadata true and null_count 0; drop capture-tool raw identifier.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "is_airbyte_metadata true and null_count 0; drop capture extraction timestamp.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "is_airbyte_metadata true and null_count 0; drop JSON capture metadata.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    },
+    {
+      "action": "derive_flag",
+      "logical_type": "boolean",
+      "null_handling": "not_applicable",
+      "physical_type": "BOOLEAN",
+      "rationale": "status null_rate 0 and distinct_values include CANCELLED and cancelled; derive a cancelled flag while raw status remains.",
+      "required": true,
+      "source_column": "status",
+      "target_name": "is_cancelled"
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "dataset.row_count 5000 and dataset.duplicate_row_rate 0.08 show bronze duplicates; remove rows matching all non-drop business columns.",
+      "value": "remove-exact-duplicate-rows"
+    },
+    {
+      "key": "decisionAirbyteMetadata",
+      "rationale": "_airbyte_raw_id, _airbyte_extracted_at, and _airbyte_meta have is_airbyte_metadata true and are capture-tool columns, not business fields.",
+      "value": "dropped-capture-columns"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "Order ID null_count 0 with distinct_count 4000 and LineNo null_count 0 with distinct values 1-7; together they identify one order line.",
+      "value": "order-id-plus-line-number"
+    },
+    {
+      "key": "decisionSparseNulls",
+      "rationale": "customer_email null_rate 0.97, notes null_rate 0.61, ship_date null_rate 0.264, and is_gift null_rate 0.012 are retained nullable.",
+      "value": "retained-nullable"
+    },
+    {
+      "key": "decisionMixedTextFields",
+      "rationale": "qty null_rate 0.002 has samples 2.0 and three; ship_date null_rate 0.264 has formats including TBD; keep both as text.",
+      "value": "kept-as-text"
+    },
+    {
+      "key": "decisionSupportedCasts",
+      "rationale": "order_ts null_count 0 has ISO-shaped samples and is cast to TIMESTAMP; is_gift distinct_values Y,N,no,yes are cast to BOOLEAN while nulls are retained.",
+      "value": "cast-evidence-backed"
+    },
+    {
+      "key": "decisionFlaggedRecordKind",
+      "rationale": "status null_rate 0 has distinct_values CANCELLED and cancelled; derive is_cancelled without replacing raw status.",
+      "value": "derive-cancelled-flag"
+    }
+  ],
+  "dedupe_keys": [
+    "order_id",
+    "line_no",
+    "sku",
+    "qty",
+    "unit_price",
+    "order_ts",
+    "ship_date",
+    "customer_email",
+    "notes",
+    "status",
+    "is_gift",
+    "source_system"
+  ],
+  "dedupe_strategy": "exact_duplicates",
+  "grain_keys": [
+    "order_id",
+    "line_no"
+  ],
+  "limitations": "Mixed-format qty, ship_date, status, and notes are kept as text; no nulls are imputed; duplicate removal assumes exact business-column duplicates and notes may contain untrusted truncated text.",
+  "purpose": "Silver order-line fact for fulfillment and reporting from bronze.messy_orders, cleaned to one row per order and line number.",
+  "target_table": "silver_order_lines",
+  "usage": "Use order_id and line_no as the grain; read is_cancelled with raw status because status casing is mixed; treat customer_email and notes nulls as sparse retained values."
+}

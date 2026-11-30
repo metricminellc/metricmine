@@ -1,0 +1,151 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T05:03:57.089000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_planes
+name: Silver nyc planes
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: silver_nyc_planes is the cleaned aircraft reference table derived from bronze.nyc_planes
+    (3322 rows), holding one record per registration tail number with airframe type, manufacturer,
+    model, engine and seat counts, and optional cruise speed. It feeds fleet dimension joins
+    and aircraft-attribute enrichment for downstream flight facts.
+  usage: 'Join to flight or tail-number-grained facts on tailnum, the declared grain. Read
+    year, engines, seats, and speed as integers cast from landed decimals. Consumers must
+    deliberately tolerate nulls: year is missing for about 2.1% of rows and speed is present
+    for only about 0.7%, so any speed-based measure should filter speed IS NOT NULL rather
+    than assume coverage.'
+  limitations: Cleanup excluded the three Airbyte capture columns (_airbyte_raw_id, _airbyte_extracted_at,
+    _airbyte_meta) as pipeline metadata and applied no dedupe because duplicate_row_rate was
+    0.0 across 3322 rows. Nulls were not imputed and no rows were dropped for nullness, so
+    null_rate 0.021072 on year and 0.993076 on speed survive into silver. No value in this
+    profile hit the 120-character truncation cap, so no text was reconstructed; the extreme
+    seats value (max 450.0) was retained as landed rather than treated as an error.
+schema:
+- name: silver_nyc_planes
+  physicalName: silver_nyc_planes
+  logicalType: object
+  physicalType: table
+  description: silver_nyc_planes is the cleaned aircraft reference table derived from bronze.nyc_planes
+    (3322 rows), holding one record per registration tail number with airframe type, manufacturer,
+    model, engine and seat counts, and optional cruise speed. It feeds fleet dimension joins
+    and aircraft-attribute enrichment for downstream flight facts.
+  properties:
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Registration tail number with null_rate 0.0 over 3322 rows and 3322 distinct
+      values, so it is both fully populated and unique in the landed data; samples are alphanumeric
+      registrations such as 'N10156' and 'N102UW'.
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Landed as DECIMAL(38,9) but every sample is integral (1956.0, 1959.0, 1963.0)
+      within min 1956.0 and max 2013.0, so the cast to INTEGER is strict; null_count 70 (null_rate
+      0.021072) is retained rather than imputed.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 'Airframe category with null_rate 0.0 and only 3 distinct values listed in
+      full: ''Fixed wing multi engine'', ''Fixed wing single engine'', and ''Rotorcraft''.'
+  - name: manufacturer
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 with 3322 populated rows and 35 distinct manufacturers, sampled
+      as 'AGUSTA SPA', 'AIRBUS', and 'BOEING'; the values are already stable, human-readable
+      text.
+  - name: model
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 across 127 distinct model designations, with samples such as
+      '150', '172E', and '210-5(205)' that mix pure digits with alphanumeric codes, so the
+      column stays text and is not cast.
+  - name: engines
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Landed as DECIMAL(38,9) with distinct_values 1.0, 2.0, 3.0, and 4.0 and min
+      1.0 / max 4.0, so all values are integral counts and the strict cast to INTEGER is safe;
+      null_rate is 0.0.
+  - name: seats
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: null_rate 0.0 and all samples integral (2.0 through 12.0) with min 2.0 and
+      max 450.0 over 48 distinct values, so the DECIMAL(38,9) landing type is cast to INTEGER;
+      the 450-seat maximum is a genuine wide-body configuration, not a parse error.
+  - name: speed
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 'Sparsely populated: null_count 3299 at null_rate 0.993076, leaving only
+      23 populated rows across 13 distinct values (90.0 to 432.0), all integral, so the cast
+      to INTEGER is safe and nulls are retained as nulls.'
+  - name: engine
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Engine category with null_rate 0.0 and 6 distinct values listed in full ('4
+      Cycle', 'Reciprocating', 'Turbo-fan', 'Turbo-jet', 'Turbo-prop', 'Turbo-shaft').
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (tailnum) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT tailnum
+        FROM silver.silver_nyc_planes
+        GROUP BY tailnum
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:d775f9080fcb9731f1489bfc4933efc20b764c7dff57f90224131c77ea50b3f5
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-observed
+- property: decisionGrain
+  value: tailnum-aircraft-identity
+- property: decisionDropAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionYearCast
+  value: integral-decimals-cast-to-integer
+- property: decisionYearNulls
+  value: retained-nullable
+- property: decisionSpeedSparsity
+  value: retained-nullable-sparse
+- property: decisionIntegralCastSet
+  value: engines-seats-speed-cast-to-integer

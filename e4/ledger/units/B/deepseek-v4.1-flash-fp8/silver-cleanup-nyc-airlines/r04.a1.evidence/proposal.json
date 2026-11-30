@@ -1,0 +1,95 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "distinct_count is 16 across 16 rows with null_rate 0.0 and null_count 0, with values such as '9E', 'AA', 'B6' and 'WN'; the codes mix letters and digits, so the column stays VARCHAR rather than being cast to a numeric or fixed-width type.",
+      "required": true,
+      "source_column": "carrier",
+      "target_name": "carrier"
+    },
+    {
+      "action": "rename",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "distinct_count is 16 with null_rate 0.0, listing one full airline name per code such as 'Delta Air Lines Inc.' and 'Southwest Airlines Co.'; the ambiguous landed name 'name' is renamed airline_name and kept as VARCHAR.",
+      "required": true,
+      "source_column": "name",
+      "target_name": "airline_name"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Carries is_airbyte_metadata true and 16 distinct UUID-shaped values with null_rate 0.0; it is a capture-tool identifier, not a business column, so it is dropped.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Carries is_airbyte_metadata true with distinct_count 1 and the single value '2026-09-02T23:26:17' (min equal to max, null_rate 0.0), so it records only the capture instant and is dropped.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "Carries is_airbyte_metadata true with distinct_count 1 and the single empty-object value '{}' at null_rate 0.0; it is Airbyte bookkeeping and is dropped.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "dataset.row_count is 16 and dataset.duplicate_row_rate is 0.0, so no exact duplicate rows landed in bronze and the silver build applies no dedupe step; dedupe_keys is therefore empty.",
+      "value": "none-zero-duplicate-rate"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "carrier has distinct_count 16 over dataset.row_count 16 with null_rate 0.0, so one carrier code identifies exactly one row; grain_keys is ['carrier'] and the rendered error-severity uniqueness rule is expected to pass when measured against the warehouse.",
+      "value": "carrier-natural-key"
+    },
+    {
+      "key": "decisionCaptureMetadata",
+      "rationale": "_airbyte_raw_id, _airbyte_extracted_at (single value '2026-09-02T23:26:17') and _airbyte_meta ('{}') all carry is_airbyte_metadata true, so all three are dropped instead of being carried into silver.",
+      "value": "excluded-as-capture-artifacts"
+    },
+    {
+      "key": "decisionAirlineNameRename",
+      "rationale": "The landed column 'name' is already lowercase but ambiguous inside an airline table, so it is renamed airline_name while keeping VARCHAR and its 16 distinct values.",
+      "value": "renamed-for-clarity"
+    },
+    {
+      "key": "decisionCarrierCodes",
+      "rationale": "carrier values mix letters and digits ('9E', 'AA', 'B6', 'F9', 'UA', 'US', 'WN', 'YV'), so no cast is applied and the column stays VARCHAR text.",
+      "value": "kept-as-text"
+    },
+    {
+      "key": "decisionNullability",
+      "rationale": "Both retained columns show null_count 0 and null_rate 0.0, so they are required with null_handling not_applicable and no imputation or row filtering is proposed.",
+      "value": "all-retained-columns-required"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "carrier"
+  ],
+  "limitations": "Cleanup excluded the three Airbyte capture columns and resolved no history: there is no effective dating, and carrier consolidations (for example the US Airways and American entries) remain as separate rows because the profile gives no evidence to merge them. The table covers only the 16 carriers observed at bronze, with duplicate_row_rate 0.0 and null_rate 0.0 on both retained columns, so no sparse or duplicated values were addressed.",
+  "purpose": "silver_nyc_airlines is the cleaned airline dimension lookup: it maps the two-letter IATA carrier code to a full airline name for the 16 carriers present in bronze.nyc_airlines, and it feeds carrier-level labelling and joins onto flight facts.",
+  "target_table": "silver_nyc_airlines",
+  "usage": "Join on carrier, which is unique per row and complete (16 distinct codes over 16 rows, null_rate 0.0), and read airline_name for display labels. No dedupe, null filtering, or flag filtering is needed on this table, and the dropped _airbyte_* columns must be read from bronze if capture lineage is required."
+}

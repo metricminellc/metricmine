@@ -1,0 +1,206 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate is 0.0 (0 null_count across 45228 rows) with 2330 distinct values, and every sample is a plain numeric invoice number ('489434' through '489443'), so the landed VARCHAR is kept verbatim as the invoice identifier.",
+      "required": true,
+      "source_column": "invoice",
+      "target_name": "invoice"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate is 0.0 with 3141 distinct values, and samples mix plain numeric codes ('10002', '10080') with letter-suffixed variants ('10002R', '10123C', '10123G'), so the column stays VARCHAR rather than a numeric cast.",
+      "required": true,
+      "source_column": "stockcode",
+      "target_name": "stockcode"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "228 values are null (null_rate 0.005041) out of 3045 distinct descriptions; the null is retained because a missing description does not invalidate the invoice line.",
+      "required": false,
+      "source_column": "description",
+      "target_name": "description"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "The landed DECIMAL(38,9) has null_rate 0.0 and every sample is integral (-1395.0 through -504.0) with min -1395.0 and max 5184.0, so it fits INTEGER; negative values are real credits and are preserved.",
+      "required": true,
+      "source_column": "quantity",
+      "target_name": "quantity"
+    },
+    {
+      "action": "derive_flag",
+      "logical_type": "boolean",
+      "null_handling": "not_applicable",
+      "physical_type": "BOOLEAN",
+      "rationale": "min is -1395.0 and the sampled values run -1395.0, -1043.0, -1012.0, -954.0 through -504.0, showing negative lines that mark returns and credits; the derived boolean makes them filterable while quantity keeps its own cast.",
+      "required": true,
+      "source_column": "quantity",
+      "target_name": "is_negative_quantity_line"
+    },
+    {
+      "action": "cast",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "All 10 samples are ISO-shaped timestamps ('2009-12-01 07:45:00' through '2009-12-01 09:50:00') with null_rate 0.0 and 2004 distinct values, so the VARCHAR is cast to TIMESTAMP.",
+      "required": true,
+      "source_column": "invoicedate",
+      "target_name": "invoicedate"
+    },
+    {
+      "action": "cast",
+      "logical_type": "number",
+      "null_handling": "not_applicable",
+      "physical_type": "DECIMAL(18,4)",
+      "rationale": "Landed DECIMAL(38,9) with null_rate 0.0, min 0.0 and max 1998.49; samples carry at most two decimal places (0.04, 0.06, 0.10, 0.18), so the type is narrowed to DECIMAL(18,4) with headroom rather than assuming cents.",
+      "required": true,
+      "source_column": "price",
+      "target_name": "price"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "13468 values are null (null_rate 0.29778) and are retained, while every non-null sample is integral (12346.0 through 12437.0) within min 12346.0 and max 18287.0, so the landed DECIMAL(38,9) narrows safely to INTEGER.",
+      "required": false,
+      "source_column": "customer_id",
+      "target_name": "customer_id"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate is 0.0 with 24 distinct values, sampled as country labels ('Australia', 'Austria', 'Belgium', 'Channel Islands', 'EIRE', 'Germany'), so it is kept as landed text without recoding.",
+      "required": true,
+      "source_column": "country",
+      "target_name": "country"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "is_airbyte_metadata is true and the column carries 45228 distinct UUID values, which are capture identifiers rather than business data.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "is_airbyte_metadata is true and only 2 distinct values exist ('2026-07-27T10:24:46', '2026-07-27T10:24:47'), i.e. load timestamps from the capture tool.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "is_airbyte_metadata is true and the single distinct value is '{}' (JSON), so the column holds no business content.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "dataset.row_count is 45228 and dataset.duplicate_row_rate is 0.011188, so roughly 506 bronze rows are exact duplicates; silver keeps one copy, matching on the eight retained business columns (invoice through country) and excluding the derived flag, which is a function of quantity.",
+      "value": "collapse-exact-duplicates"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "invoice (2330 distinct) groups lines into orders, stockcode (3141 distinct) names the product, and invoicedate (2004 distinct timestamps) pins the line in time; all three have null_rate 0.0, so together they plausibly identify one invoice line after dedupe and are declared as the grain for measurement against the warehouse.",
+      "value": "invoice-stockcode-invoicedate"
+    },
+    {
+      "key": "decisionCustomerIdNulls",
+      "rationale": "customer_id has 13468 nulls (null_rate 0.29778), consistent with guest or unattributed sales; the column stays required:false with retain_null and no placeholder customer is imputed.",
+      "value": "retained-nullable"
+    },
+    {
+      "key": "decisionDescriptionNulls",
+      "rationale": "description has 228 nulls (null_rate 0.005041); the invoice line remains valid without a text description, so nulls are retained and no rows are dropped or backfilled.",
+      "value": "retained-nullable"
+    },
+    {
+      "key": "decisionCustomerIdCast",
+      "rationale": "Every sampled customer_id is integral (12346.0 through 12437.0) within min 12346.0 and max 18287.0, so the landed DECIMAL(38,9) narrows to INTEGER for non-null values only.",
+      "value": "decimal-to-integer"
+    },
+    {
+      "key": "decisionQuantityCast",
+      "rationale": "quantity samples are all integral (-1395.0 through -504.0) with min -1395.0 and max 5184.0, so DECIMAL(38,9) is cast to INTEGER; negative quantities are genuine credits and are kept rather than filtered.",
+      "value": "decimal-to-integer"
+    },
+    {
+      "key": "decisionInvoicedateCast",
+      "rationale": "All sampled invoicedate values are ISO-shaped ('2009-12-01 07:45:00' style) with null_rate 0.0, so the landed VARCHAR is cast to TIMESTAMP; no non-conforming sample appears in the profile.",
+      "value": "varchar-to-timestamp"
+    },
+    {
+      "key": "decisionPriceScale",
+      "rationale": "price landed as DECIMAL(38,9) with min 0.0 and max 1998.49 and samples carrying at most two decimal places (0.04, 0.06, 0.18); DECIMAL(18,4) is proposed with headroom and the final scale remains a review decision.",
+      "value": "narrowed-to-decimal-18-4"
+    },
+    {
+      "key": "decisionNegativeQuantityFlag",
+      "rationale": "quantity min is -1395.0 and the samples include -1395.0, -1043.0, -1012.0, -954.0 and -504.0, so is_negative_quantity_line is derived as a boolean to expose returns and credits while quantity keeps its own cast action.",
+      "value": "derived-is-negative-quantity-line"
+    },
+    {
+      "key": "decisionStockcodeText",
+      "rationale": "stockcode spans 3141 distinct values mixing plain numeric codes ('10002', '10080') with letter-suffixed ones ('10002R', '10123C', '10123G'), so it stays VARCHAR and is never coerced to a number.",
+      "value": "kept-as-text"
+    },
+    {
+      "key": "decisionAirbyteMetadata",
+      "rationale": "_airbyte_raw_id (45228 distinct UUIDs), _airbyte_extracted_at (2 distinct load timestamps) and _airbyte_meta (single value '{}') all carry is_airbyte_metadata true and are dropped from silver.",
+      "value": "excluded-as-capture-artifacts"
+    },
+    {
+      "key": "decisionDescriptionWhitespace",
+      "rationale": "description samples carry leading, trailing and doubled spaces (' BROWN  PIRATE TREASURE CHEST '), so values are kept exactly as landed and whitespace normalisation is left to review.",
+      "value": "preserved-verbatim"
+    }
+  ],
+  "dedupe_keys": [
+    "invoice",
+    "stockcode",
+    "description",
+    "quantity",
+    "invoicedate",
+    "price",
+    "customer_id",
+    "country"
+  ],
+  "dedupe_strategy": "exact_duplicates",
+  "grain_keys": [
+    "invoice",
+    "stockcode",
+    "invoicedate"
+  ],
+  "limitations": "Exact duplicate rows (duplicate_row_rate 0.011188, about 506 of 45228 rows) are collapsed on the full business row rather than adjudicated line by line; description whitespace and case are preserved as landed; description (228 nulls, null_rate 0.005041) and customer_id (13468 nulls, null_rate 0.29778) nulls are retained, never imputed, and no rows are dropped for them; no cancellation or record-kind flag was derived for invoice because every sampled invoice value is a plain number, so only the quantity-based negative-line flag is available.",
+  "purpose": "Silver line-item table for the Online Retail II ledger: one row per invoice line, carrying invoice, stockcode, invoicedate, quantity, unit price, customer_id and country after the capture-tool columns are stripped, feeding revenue, returns and customer-activity marts.",
+  "target_table": "silver_online_retail_ii",
+  "usage": "Read one row per invoice line at the declared grain (invoice, stockcode, invoicedate) and filter is_negative_quantity_line = true to isolate returns and credits before summing revenue; customer_id is null on roughly 30% of lines (null_rate 0.29778), so joins to customer dimensions must be outer joins or route to an 'unknown customer' bucket; country is kept as the landed source label (for example 'EIRE'), not a normalised geography."
+}

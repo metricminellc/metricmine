@@ -1,0 +1,211 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T05:30:20.027000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_flights
+name: Silver nyc flights
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: This silver table provides cleaned NYC flight departure and arrival records for
+    operational analytics on schedule, delays, routes, carriers, tail numbers, distances,
+    and arrival/departure performance.
+  usage: Read one row per plausible scheduled flight route/date key `year`, `month`, `day`,
+    `carrier`, `flight`, and `dest`; validate that grain against the warehouse. Consumers
+    must treat null `dep_time`, `arr_time`, `dep_delay`, `arr_delay`, `air_time`, and `tailnum`
+    as missing operational or aircraft identifiers rather than replacing them.
+  limitations: No dedupe is applied because duplicate_row_rate is 0.0, but the declared grain
+    is still an unproven natural key. Sparse values are retained at null rates including 0.029388
+    for `dep_time`, 0.0307 for `arr_time`, 0.032981 for `arr_delay` and `air_time`, and 0.009154
+    for `tailnum`; `time_hour` was cast to TIMESTAMP from ISO-shaped samples, and high-cardinality
+    string columns such as `dest` and `tailnum` were not fully enumerated by the profiler.
+schema:
+- name: silver_nyc_flights
+  physicalName: silver_nyc_flights
+  logicalType: object
+  physicalType: table
+  description: This silver table provides cleaned NYC flight departure and arrival records
+    for operational analytics on schedule, delays, routes, carriers, tail numbers, distances,
+    and arrival/departure performance.
+  properties:
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: '`year` has null_rate 0.0, distinct_count 1, and min/max 2013.0; every value
+      is integral, so cast DECIMAL(38,9) to INTEGER.'
+  - name: month
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: '`month` has null_rate 0.0, distinct_count 6, and distinct_values 1.0 through
+      6.0; all samples are integral, so cast DECIMAL(38,9) to INTEGER.'
+  - name: day
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 3
+    description: '`day` has null_rate 0.0, distinct_count 31, min 1.0, and max 31.0; samples
+      are integral, so cast DECIMAL(38,9) to INTEGER.'
+  - name: dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: '`dep_time` has null_count 4883 and null_rate 0.029388; nonzero nulls are
+      retained, while integral samples min 1.0 and max 2400.0 support an INTEGER cast.'
+  - name: sched_dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: '`sched_dep_time` has null_rate 0.0, distinct_count 969, min 500.0, and max
+      2359.0; samples are integral, so cast DECIMAL(38,9) to INTEGER.'
+  - name: dep_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: '`dep_delay` has null_count 4883 and null_rate 0.029388; negative and positive
+      integral samples min -33.0 and max 1301.0 support an INTEGER cast.'
+  - name: arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: '`arr_time` has null_count 5101 and null_rate 0.0307; nonzero nulls are retained,
+      and integral samples min 1.0 and max 2400.0 support an INTEGER cast.'
+  - name: sched_arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: '`sched_arr_time` has null_rate 0.0, distinct_count 1134, min 1.0, and max
+      2359.0; samples are integral, so cast DECIMAL(38,9) to INTEGER.'
+  - name: arr_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: '`arr_delay` has null_count 5480 and null_rate 0.032981; negative integral
+      samples min -86.0 and max 1272.0 support an INTEGER cast.'
+  - name: carrier
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 4
+    description: '`carrier` has null_rate 0.0 and distinct_count 16 with values such as `DL`,
+      `UA`, and `WN`; keep as VARCHAR.'
+  - name: flight
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 5
+    description: '`flight` has null_rate 0.0, distinct_count 2994, min 1.0, and max 8500.0;
+      samples are integral, so cast DECIMAL(38,9) to INTEGER.'
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: '`tailnum` has null_count 1521 and null_rate 0.009154; sample tail numbers
+      such as `N10156` and `N102UW` are strings, so keep nullable VARCHAR.'
+  - name: origin
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: '`origin` has null_rate 0.0 and distinct_values `EWR`, `JFK`, and `LGA`;
+      keep as VARCHAR.'
+  - name: dest
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 6
+    description: '`dest` has null_rate 0.0, distinct_count 100, and samples such as `ATL`,
+      `AUS`, and `BOS`; keep as VARCHAR.'
+  - name: air_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: '`air_time` has null_count 5480 and null_rate 0.032981; integral min 20.0
+      and max 695.0 samples support an INTEGER cast, with nulls retained.'
+  - name: distance
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: '`distance` has null_rate 0.0, distinct_count 203, min 80.0, and max 4983.0;
+      samples are integral, so cast DECIMAL(38,9) to INTEGER.'
+  - name: hour
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: '`hour` has null_rate 0.0, distinct_count 19, and distinct_values 5.0 through
+      23.0; all values are integral, so cast DECIMAL(38,9) to INTEGER.'
+  - name: minute
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: '`minute` has null_rate 0.0, distinct_count 60, min 0.0, and max 59.0; samples
+      are integral, so cast DECIMAL(38,9) to INTEGER.'
+  - name: time_hour
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: '`time_hour` has null_rate 0.0 and sample values like `2013-01-01T10:00:00Z`
+      and `2013-01-01T11:00:00Z`, which are ISO-shaped, so cast VARCHAR to TIMESTAMP.'
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (year, month, day, carrier, flight, dest)
+      combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT year, month, day, carrier, flight, dest
+        FROM silver.silver_nyc_flights
+        GROUP BY year, month, day, carrier, flight, dest
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:49b479ac0612017571579cc02b0b7e592474551a14d3adff6e06c01139bdadce
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-zero-duplicate-rate
+- property: decisionGrain
+  value: year-month-day-carrier-flight-dest
+- property: decisionAirbyteMetadata
+  value: dropped-capture-metadata
+- property: decisionNullHandling
+  value: retained-nullable-missing-flights
+- property: decisionIntegerCasts
+  value: cast-decimal-to-integer
+- property: decisionTimeHourCast
+  value: cast-iso-text-to-timestamp
+- property: decisionRecordKindFlags
+  value: not-needed-no-prefix-pattern

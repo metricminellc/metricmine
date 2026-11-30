@@ -1,0 +1,250 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T12:23:06.301000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_airport_weather
+name: Silver airport weather
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: This table describes hourly airport weather observations for Newark, Kennedy, and
+    LaGuardia, with 13014 profiled rows covering observation time, local calendar fields,
+    temperature, dewpoint, humidity, wind, precipitation, pressure, visibility, and static
+    airport attributes.
+  usage: Read the table at the grain of airport_code plus observed_hour_utc; one row should
+    represent the weather observation for one airport at one UTC hour. Use the weather columns
+    for conditions analysis, the local date and hour columns for calendar-local grouping,
+    and the airport attribute columns for station context, while treating sparse columns such
+    as wind_gust_mph and pressure_mb as optional measurements.
+  limitations: The declared grain is supported by row count, zero whole-row duplicate rate,
+    and candidate cardinalities, but it remains unverified until deterministic measurement
+    checks the key tuple against the warehouse. The profile has no columns flagged is_airbyte_metadata
+    true, so none are noted as Airbyte metadata; captured_at is not flagged but appears ingestion-like
+    due its three clustered 2026 timestamps. Reviewers should re-check whether captured_at
+    is business observation metadata or pipeline load metadata, whether local time fields
+    are derived rather than independently observed, whether wind_speed_mph max 1048.36058
+    indicates an outlier or unit issue, and whether sparsity in wind_gust_mph, pressure_mb,
+    wind_dir_degrees, and wind_speed_mph is acceptable business meaning. No truncation markers
+    are visible in the supplied profile; columns without full distinct_values lists are not
+    constrained by accepted_values_subset.
+schema:
+- name: silver_airport_weather
+  physicalName: silver_airport_weather
+  logicalType: object
+  physicalType: table
+  description: 'One row per distinct (airport_code, observed_hour_utc). The 2 grain columns
+    are flagged primaryKey so sync generates the composite uniqueness test; that generated
+    test is warn-severity by tool design at datacontract-cli 1.0.12, and the error-severity
+    grain rule below is the enforcing twin (rule 5: uniqueness as a test, never a trusted
+    constraint).'
+  dataGranularityDescription: One row per distinct (airport_code, observed_hour_utc).
+  properties:
+  - name: airport_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: IATA airport identifier for the weather station associated with the observation.
+    quality:
+    - type: sql
+      description: airport_code is never null
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE airport_code IS NULL
+      mustBe: 0
+    - type: sql
+      description: airport_code stays inside the accepted value set
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE airport_code NOT IN ('EWR', 'JFK', 'LGA')
+      mustBe: 0
+  - name: observed_hour_utc
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: UTC timestamp identifying the hour at which the weather observation was taken.
+    quality:
+    - type: sql
+      description: observed_hour_utc is never null
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE observed_hour_utc IS NULL
+      mustBe: 0
+  - name: observed_date_local
+    logicalType: date
+    physicalType: DATE
+    required: true
+    description: Local calendar date corresponding to the observed hour at the airport.
+  - name: observed_hour_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Local hour of day, expressed in 24-hour format, corresponding to the observation.
+  - name: temp_f
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    description: Air temperature observed at the station, measured in degrees Fahrenheit.
+  - name: dewpoint_f
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    description: Dew point temperature observed at the station, measured in degrees Fahrenheit.
+  - name: humidity_pct
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    description: Relative humidity at the time of observation, expressed as a percentage.
+    quality:
+    - type: sql
+      description: humidity_pct is never negative
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE humidity_pct < 0
+      mustBe: 0
+  - name: wind_dir_degrees
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Wind direction in degrees, with values representing a compass bearing or
+      meteorological direction code.
+    quality:
+    - type: sql
+      description: wind_dir_degrees is never negative
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE wind_dir_degrees < 0
+      mustBe: 0
+  - name: wind_speed_mph
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: Sustained wind speed during the observation hour, measured in miles per hour.
+    quality:
+    - type: sql
+      description: wind_speed_mph is never negative
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE wind_speed_mph < 0
+      mustBe: 0
+  - name: wind_gust_mph
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: Maximum wind gust during the observation hour, measured in miles per hour,
+      when gust data is available.
+  - name: precip_inches
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    description: Measured precipitation for the observation period, expressed in inches.
+    quality:
+    - type: sql
+      description: precip_inches is never negative
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE precip_inches < 0
+      mustBe: 0
+  - name: pressure_mb
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: Atmospheric pressure at the station, expressed in millibars.
+  - name: visibility_miles
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    description: Reported horizontal visibility during the observation, expressed in miles.
+    quality:
+    - type: sql
+      description: visibility_miles is never negative
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE visibility_miles < 0
+      mustBe: 0
+  - name: airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Human-readable official name of the airport associated with the weather station.
+  - name: airport_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Municipality where the airport is located.
+  - name: airport_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Airport elevation above sea level, measured in feet.
+  - name: airport_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Length of the longest runway at the airport, measured in feet.
+  - name: captured_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: Timestamp indicating when the row was captured or loaded into the warehouse.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (airport_code, observed_hour_utc) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT airport_code, observed_hour_utc
+        FROM silver.silver_airport_weather
+        GROUP BY airport_code, observed_hour_utc
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:70cb304edcaa97a18aa7411d2ed8b68a860627c53342343a78b87fa306345567
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: describe
+- property: decisionGrainKeys
+  value: airport-code-observed-hour-utc
+- property: decisionSparseColumns
+  value: sparse-weather-columns-nullable
+- property: decisionDerivedLocalTimes
+  value: local-time-not-grain
+- property: decisionIngestCaptureColumn
+  value: captured-at-not-grain
+- property: decisionStaticAirportAttributes
+  value: airport-attributes-static
+- property: decisionAcceptedAirportCodes
+  value: ewr-jfk-lga-closed-set
+- property: decisionNonNegativeMetrics
+  value: physical-metrics-non-negative
+- property: decisionProfileAnomalies
+  value: review-capture-and-wind-speed
+- property: grain
+  value: airport_code, observed_hour_utc

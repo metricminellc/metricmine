@@ -1,0 +1,330 @@
+# Draft proposed by gold-mapping-proposer v0.1.0 at 2026-11-29T14:30:38.102000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: gold_flight_segments_mapping
+name: Gold mapping, flight_segments category
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: This mapping declares how `silver.silver_flights` enters the gold unified event
+    star as the `flight_segments` fact category so the deterministic modeling engine can emit
+    a gold event model for aviation operations analytics.
+  usage: The proposal is rendered by deterministic code into an ODCS mapping contract draft,
+    then schema validation, contract linting, and human review gate the approved mapping before
+    any generated models are used.
+  limitations: The mapping does not filter cancelled flights, normalize HHMM integer time
+    encodings, repair nullable aircraft or destination airport attributes, or resolve future-looking
+    `captured_at`; consumers and later models must decide how to handle those conditions.
+schema:
+- name: flight_segments
+  logicalType: object
+  physicalType: mapping
+  description: One row represents a flight segment operated on a business date from a New
+    York-area origin airport to a destination airport, carrying scheduled and actual times,
+    delay measures, aircraft context, and cancellation status.
+  entityGroup: flight_segments
+  sourceTable: silver.silver_flights
+  timeColumn: flight_date
+  timeGrain: day
+  grain:
+    type: transaction
+    degenerateIdentifiers:
+    - source: derived
+      name: flight_segment_identity
+      derivation: canonical-key-v2
+      of:
+      - flight_date
+      - carrier_code
+      - flight_number
+      - origin_airport
+      - dest_airport
+      - sched_dep_hhmm
+  properties:
+  - name: flight_date
+    logicalType: date
+    physicalType: DATE
+    required: true
+    mappingRole: time
+    description: Business date of the flight segment; profile shows null_rate 0.0, distinct_count
+      181, and sample values from 2013-01-01 through 2013-01-10, confirming daily event timestamping.
+  - name: carrier_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Airline carrier code identifying the operating carrier; profile shows null_rate
+      0.0 and distinct_count 16 with sample codes such as 9E, AA, and DL, so it is a categorical
+      identifier rather than a numeric measure.
+  - name: flight_number
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled carrier flight number used in the business identity tuple; profile
+      shows null_rate 0.0, distinct_count 2994, min 1 and max 8500, indicating a code stored
+      as a number rather than an additive measure.
+  - name: origin_airport
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Departure airport code; profile shows null_rate 0.0 and distinct_count 3
+      with distinct values EWR, JFK, and LGA, making it a categorical origin location attribute.
+  - name: sched_dep_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled departure time encoded as HHMM and used in the segment identity
+      tuple; profile shows null_rate 0.0, distinct_count 969, min 500 and max 2359, so it
+      labels the scheduled time rather than measuring it.
+  - name: dest_airport
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Destination airport code; profile shows null_rate 0.0 and distinct_count
+      100 with sample values such as ABQ, ACK, and ALB, so it is a categorical destination
+      attribute.
+  - name: tail_number
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Aircraft registration or tail number; profile shows null_count 1521 and null_rate
+      0.009154, so it is nullable, likely when equipment assignment is missing or not captured.
+  - name: is_cancelled
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    mappingRole: dimension
+    description: Flight cancellation flag; profile shows null_rate 0.0 and distinct_count
+      2 with distinct_values true and false, so it is a categorical state indicator rather
+      than a measure.
+  - name: dep_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Actual departure time encoded as HHMM; profile shows null_count 4883 and
+      null_rate 0.029388, indicating that the column is nullable for flights without an actual
+      departure record.
+  - name: dep_delay_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: measure
+    description: Departure delay in minutes compared with schedule; profile shows null_count
+      4883, null_rate 0.029388, min -33, max 1301, and samples such as -33 and -30, so it
+      is an additive or comparable numeric measure that is nullable when actual departure
+      data is missing.
+  - name: arr_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Actual arrival time encoded as HHMM; profile shows null_count 5101 and null_rate
+      0.0307, indicating that the column is nullable for flights without a captured arrival
+      record.
+  - name: sched_arr_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled arrival time encoded as HHMM; profile shows null_rate 0.0, distinct_count
+      1134, min 1 and max 2359, so it is a time-labeling attribute rather than a measure.
+  - name: arr_delay_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: measure
+    description: Arrival delay in minutes compared with schedule; profile shows null_count
+      5480, null_rate 0.032981, min -86, max 1272, and samples such as -86 and -79, so it
+      is a numeric delay measure that is nullable when actual arrival data is missing.
+  - name: air_time_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: measure
+    description: Aircraft air time in minutes; profile shows null_count 5480, null_rate 0.032981,
+      min 20, max 695, and samples such as 20 and 21, so it is a numeric duration measure
+      that is nullable when the corresponding flight record lacks actual air time.
+  - name: distance_miles
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: measure
+    description: Planned route distance in miles; profile shows null_rate 0.0, distinct_count
+      203, min 80, max 4983, and samples such as 80 and 94, so it is an additive or comparable
+      numeric measure.
+  - name: sched_dep_hour_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled departure hour in local time; profile shows null_rate 0.0, distinct_count
+      19, distinct_values 5 through 23, so it labels part of the scheduled departure time
+      rather than measuring it.
+  - name: sched_dep_minute_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled departure minute in local time; profile shows null_rate 0.0, distinct_count
+      60, min 0, max 59, and samples 0 through 9, so it labels part of the scheduled departure
+      time rather than measuring it.
+  - name: departure_hour_utc
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: dimension
+    description: Scheduled departure timestamp truncated to hour in UTC; profile shows null_rate
+      0.0, distinct_count 3439, min 2013-01-01T10:00:00, max 2013-07-01T03:00:00, and hourly
+      samples, so it is a time dimension rather than the selected event timestamp for the
+      fact.
+  - name: carrier_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Airline display name; profile shows null_rate 0.0 and distinct_count 16 with
+      values such as Alaska Airlines Inc. and Delta Air Lines Inc., so it is descriptive categorical
+      context.
+  - name: aircraft_manufacturer
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Aircraft manufacturer name; profile shows null_count 26656 and null_rate
+      0.160426, so it is nullable where tail-number to aircraft-master linkage is missing.
+  - name: aircraft_model
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Aircraft model designation; profile shows null_count 26656 and null_rate
+      0.160426, so it is nullable where aircraft master attributes are not populated.
+  - name: aircraft_manufacture_year
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Aircraft manufacture year; profile shows null_count 29332, null_rate 0.176531,
+      min 1956, max 2013, and samples such as 1956 and 1959, so it is a categorical time attribute
+      rather than a measure and is nullable when aircraft details are absent.
+  - name: aircraft_seat_count
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Aircraft seat capacity; profile shows null_count 26656, null_rate 0.160426,
+      min 2, max 450, and samples such as 2 and 4, so it is treated as a descriptive attribute
+      of the aircraft rather than an event measure.
+  - name: aircraft_engine_type
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Aircraft engine type; profile shows null_count 26656 and null_rate 0.160426,
+      with distinct_values such as Turbo-fan and Turbo-jet, so it is nullable categorical
+      aircraft context.
+  - name: origin_airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Descriptive origin airport name; profile shows null_rate 0.0 and distinct_count
+      3 with values such as LaGuardia Airport, so it is categorical origin context.
+  - name: origin_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Origin municipality; profile shows null_rate 0.0 and distinct_count 2 with
+      distinct_values New York and Newark, so it is categorical geography.
+  - name: origin_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Origin airport elevation in feet; profile shows null_rate 0.0, distinct_count
+      3, and distinct_values 13, 18, and 21, so it labels the origin airport rather than measuring
+      the flight event.
+  - name: origin_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Origin airport longest runway in feet; profile shows null_rate 0.0, distinct_count
+      3, and distinct_values 7002, 11000, and 14511, so it describes the origin airport rather
+      than the flight event.
+  - name: dest_airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Descriptive destination airport name; profile shows null_count 3471 and null_rate
+      0.02089, so it is nullable where destination airport reference data is missing.
+  - name: dest_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Destination municipality; profile shows null_count 3471 and null_rate 0.02089,
+      so it is nullable where destination reference data is missing.
+  - name: dest_iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Destination ISO region code; profile shows null_count 3471, null_rate 0.02089,
+      distinct_count 45, and samples such as US-AL and US-CA, so it is a nullable categorical
+      geography attribute.
+  - name: dest_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Destination airport elevation in feet; profile shows null_count 3471, null_rate
+      0.02089, min 3, max 6606, and samples such as 3 and 4, so it describes the destination
+      airport and is nullable when airport reference data is missing.
+  - name: dest_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Destination airport longest runway in feet; profile shows null_count 3471,
+      null_rate 0.02089, min 5076, max 16000, and samples such as 5076 and 5504, so it describes
+      the destination airport and is nullable when airport reference data is missing.
+  - name: captured_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: dimension
+    description: Profiling or ingestion capture timestamp; profile shows null_rate 0.0, distinct_count
+      16, min 2026-09-02T23:25:51, and max 2026-09-02T23:26:06, so it is lineage context rather
+      than the business event timestamp.
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: gold
+customProperties:
+- property: proposedBy
+  value: gold-mapping-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:2d19b75b44c2aa680549789ba634ee35b281fe90233870346553b2b1fc571e8b
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: propose

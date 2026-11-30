@@ -1,0 +1,98 @@
+{
+  "aggregations": [],
+  "category_description": "One row represents a single line item on an invoice: a specific product (stock_code) sold or returned in a given quantity at a unit price, charged to a customer in a particular country at the invoiced_at timestamp.",
+  "category_name": "invoice_lines",
+  "degenerate_identifiers": [
+    {
+      "name": "line_identity",
+      "of": [
+        "invoice_id",
+        "stock_code"
+      ],
+      "source": "derived"
+    }
+  ],
+  "entity_group": "invoice_lines",
+  "fields": [
+    {
+      "description": "Sequential invoice number (samples 489434–489443) identifying the parent invoice; 2330 distinct values across 44721 rows, never null.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "invoice_id",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Flag distinguishing a cancellation/return line from a regular sale; both true and false observed, never null.",
+      "logical_type": "boolean",
+      "mapping_role": "dimension",
+      "name": "is_cancellation",
+      "physical_type": "BOOLEAN",
+      "required": true
+    },
+    {
+      "description": "Product stock code (e.g. 10002, 10002R, 10123C) identifying the item on the line; 3141 distinct values, never null.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "stock_code",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Free-text description of the product (e.g. *USB Office Glitter Lamp, 12 PENCILS SMALL TUBE POSY); nullable with a 0.51 % null rate, so 228 rows lack a description.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "product_description",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Signed unit count per line; range -1395 to 5184 with negative values indicating returns, additive across rows; never null.",
+      "logical_type": "integer",
+      "mapping_role": "measure",
+      "name": "quantity",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Timestamp of the invoice event at minute resolution (e.g. 2009-12-01T07:45:00 through 2009-12-23T16:58:00); never null.",
+      "logical_type": "date",
+      "mapping_role": "time",
+      "name": "invoiced_at",
+      "physical_type": "TIMESTAMP",
+      "required": true
+    },
+    {
+      "description": "Per-unit monetary price of the line item; range 0.0 to 1998.49, 295 distinct values, additive in revenue calculations; never null.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "unit_price",
+      "physical_type": "DECIMAL(10,2)",
+      "required": true
+    },
+    {
+      "description": "Numeric customer identifier (range 12346–18287) labelling the purchasing party; nullable with a 30.07 % null rate (13446 rows), suggesting many lines are not tied to a specific customer.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "customer_id",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Customer country code (e.g. Australia, France, Germany, EIRE); 24 distinct values, never null.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "country",
+      "physical_type": "VARCHAR",
+      "required": true
+    }
+  ],
+  "grain_rationale": "The table holds 44721 rows with a duplicate_row_rate of 0.0, so no exact duplicate rows exist and each row is one invoice line in its own right. invoice_id has 2330 distinct values across 44721 rows, confirming multiple lines per invoice, while the (invoice_id, stock_code) tuple is unique on its own given zero duplicates. The grain is therefore transaction-level, one row per line, identified by the derived tuple (invoice_id, stock_code).",
+  "grain_type": "transaction",
+  "limitations": "This mapping does not exclude cancellation rows (is_cancellation = true) or null customer rows; consumers apply such filters. It does not derive line-level revenue (quantity × unit_price) or any other computed column beyond the declared identity. It does not enforce referential integrity to customer or product dimensions, and it leaves timezone interpretation of invoiced_at to the consuming model.",
+  "purpose": "This mapping contract declares how silver.silver_invoice_lines enters the gold unified event star as the invoice_lines fact category, specifying its time column, grain, identity, and field roles so the deterministic modeling engine can render the gold models without interpretation.",
+  "source_table": "silver.silver_invoice_lines",
+  "time_column": "invoiced_at",
+  "time_grain": "minute",
+  "usage": "The modeling engine reads this contract as its sole input for the invoice_lines category; deterministic code renders it into the gold DDL and transformation logic. The frozen mapping-contract schema validates structure, a validator checks groundedness against the profile, and datacontract lint gates the rendered draft before a human reviews and approves it."
+}

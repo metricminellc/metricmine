@@ -1,0 +1,144 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T06:32:40.787000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_online_retail_ii
+name: Silver online retail ii
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: The silver table is a cleaned invoice-line view of bronze.online_retail_ii, removing
+    Airbyte capture artifacts, normalizing names and types, and retaining sales and return
+    rows for downstream analysis and reporting.
+  usage: Read one row per cleaned invoice line keyed primarily by invoice and stock_code;
+    filter is_negative_quantity to isolate rows with negative quantity, treat customer_id
+    as optionally null, and trim product_description whitespace if consumers need presentation-level
+    text.
+  limitations: Cleanup does not impute the 0.29778 null customer_id rate or the 0.005041 null
+    product_description rate, removes only exact business duplicates from the reported 0.011188
+    duplicate_row_rate, and declares invoice plus stock_code as the grain without warehouse-measured
+    proof that no repeated invoice lines remain.
+schema:
+- name: silver_online_retail_ii
+  physicalName: silver_online_retail_ii
+  logicalType: object
+  physicalType: table
+  description: The silver table is a cleaned invoice-line view of bronze.online_retail_ii,
+    removing Airbyte capture artifacts, normalizing names and types, and retaining sales and
+    return rows for downstream analysis and reporting.
+  properties:
+  - name: invoice
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: invoice has null_rate 0.0 and distinct_count 2330, with sample values such
+      as 489434; it is kept as a text identifier to avoid assuming numeric semantics.
+  - name: stock_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: stockcode has null_rate 0.0 and distinct_count 3141, with mixed alphanumeric
+      samples such as 10002R and 10123C; it is renamed to snake_case and retained as text.
+  - name: product_description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: description has null_count 228 and null_rate 0.005041 across row_count 45228;
+      it is renamed to product_description and retained as nullable text.
+  - name: quantity
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: quantity has null_rate 0.0, min -1395.0, max 5184.0, and integral samples
+      such as -1395.0 and -1043.0, supporting a cast to INTEGER.
+  - name: invoice_date
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: invoicedate has null_rate 0.0 and distinct_count 2004, and samples are ISO-shaped
+      such as 2009-12-01 07:45:00; it is renamed and cast to TIMESTAMP.
+  - name: price
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: price has null_rate 0.0, min 0.0, max 1998.49, and samples such as 0.04 and
+      0.1; DECIMAL(38,9) preserves numeric precision.
+  - name: customer_id
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: customer_id has null_count 13468 and null_rate 0.29778, but min 12346.0,
+      max 18287.0, and integral samples support casting non-null values to INTEGER while retaining
+      nulls.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: country has null_rate 0.0 and distinct_count 24, with samples such as Australia
+      and EIRE; it is kept as a required low-cardinality text column.
+  - name: is_negative_quantity
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: quantity has min -1395.0 and samples such as -1395.0 and -1043.0, showing
+      negative quantities; a boolean flag is derived so consumers can filter return-like rows.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (invoice, stock_code) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT invoice, stock_code
+        FROM silver.silver_online_retail_ii
+        GROUP BY invoice, stock_code
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:79f801e1d8182ee55a32a0e3323134a27fec839c5a5478edfb8f5683cf5221f0
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionExactDuplicates
+  value: removed-after-metadata-drop
+- property: decisionDedupeKeys
+  value: all-business-columns
+- property: decisionNullProductDescription
+  value: retained-nullable
+- property: decisionNullCustomerId
+  value: retained-nullable
+- property: decisionNegativeQuantity
+  value: flagged-not-removed
+- property: decisionCasts
+  value: safe-integral-and-timestamp-casts
+- property: decisionGrain
+  value: invoice-and-stock-code

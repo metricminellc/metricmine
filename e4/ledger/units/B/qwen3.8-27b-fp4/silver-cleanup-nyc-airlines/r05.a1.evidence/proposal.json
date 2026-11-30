@@ -1,0 +1,80 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Two-letter carrier code with 16 distinct values across 16 rows and null_rate 0.0; serves as the natural business key for the airline dimension.",
+      "required": true,
+      "source_column": "carrier",
+      "target_name": "carrier"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Full airline legal name with 16 distinct values (e.g. \"Delta Air Lines Inc.\", \"Southwest Airlines Co.\") and null_rate 0.0; one-to-one with carrier.",
+      "required": true,
+      "source_column": "name",
+      "target_name": "name"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Airbyte capture identifier (is_airbyte_metadata: true); 16 UUIDs, no business meaning beyond record-level provenance in bronze.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Airbyte extraction timestamp (is_airbyte_metadata: true); single value 2026-09-02T23:26:17, a pipeline artifact not a business event.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "Airbyte metadata JSON (is_airbyte_metadata: true); constant \"{}\" across all 16 rows, carries no business information.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionAirbyteMetadata",
+      "rationale": "Three columns flagged is_airbyte_metadata (\\_airbyte_raw_id, \\_airbyte_extracted_at, \\_airbyte_meta) are dropped; they are Airbyte connector internals, not business data.",
+      "value": "excluded-as-capture-artifacts"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "carrier has 16 distinct values across 16 rows (duplicate_row_rate 0.0), making it a perfect one-to-one identifier; the table is a static airline reference where the FAA carrier code is the canonical key.",
+      "value": "carrier-two-letter-code"
+    },
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "duplicate_row_rate is 0.0 across 16 rows and each business column has 16 distinct values, so no exact-duplicate removal is needed.",
+      "value": "none-observed"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "carrier"
+  ],
+  "limitations": "Three Airbyte capture columns (\\_airbyte_raw_id, \\_airbyte_extracted_at, \\_airbyte_meta) were removed as pipeline metadata. The profile shows 16 rows, 16 distinct values in each business column, and duplicate_row_rate 0.0, so no deduplication was applied. The roster is limited to the 16 carriers present in the source extract and may not reflect the full current US airline universe.",
+  "purpose": "Cleaned reference (dimension) table of the 16 US airlines captured in the NYC airlines dataset, providing the two-letter carrier code and full legal name for joins against flight, passenger, or on-time fact tables downstream.",
+  "target_table": "silver_nyc_airlines",
+  "usage": "One row per airline, keyed by the carrier two-letter code (e.g. \"DL\" = Delta Air Lines Inc.). Join to fact tables on carrier; no row-level filtering is required because all 16 rows are valid airline records. Treat as a small static lookup and cache it in session if performance matters."
+}

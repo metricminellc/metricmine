@@ -1,0 +1,214 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T10:10:48.952000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_airports
+name: Silver ourairports airports
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: The silver table is a cleaned airport reference dataset that preserves identifiers,
+    airport name, coordinates, administrative fields, codes, links, and a heliport flag while
+    dropping Airbyte capture metadata. It supports downstream airport analytics, geospatial
+    enrichment, and reference joins.
+  usage: Use id as the primary key. Expect elevation_ft, municipality, icao_code, gps_code,
+    local_code, home_link, wikipedia_link, and keywords to be nullable, so filter deliberately
+    when completeness matters. Treat latitude_deg and longitude_deg as decimal degrees, scheduled_service
+    as text values no and yes, and is_heliport as a derived boolean record-kind flag.
+  limitations: The cleanup did not remove duplicates because bronze duplicate_row_rate is
+    0.0. It retained sparse columns with null_rate up to 0.749034 instead of dropping rows.
+    It cast only elevation_ft to INTEGER because its profiled samples were integral; other
+    numeric fields remain as DECIMAL(38,9) and text identifiers remain as VARCHAR.
+schema:
+- name: silver_ourairports_airports
+  physicalName: silver_ourairports_airports
+  logicalType: object
+  physicalType: table
+  description: The silver table is a cleaned airport reference dataset that preserves identifiers,
+    airport name, coordinates, administrative fields, codes, links, and a heliport flag while
+    dropping Airbyte capture metadata. It supports downstream airport analytics, geospatial
+    enrichment, and reference joins.
+  properties:
+  - name: id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Bronze id has null_rate 0.0 and distinct_count 9057 equal to row_count 9057,
+      with samples such as 10309 and 111, so it identifies one row.
+  - name: ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Bronze ident has null_rate 0.0 and distinct_count 9057 equal to row_count
+      9057, with samples such as 03N and 07FA, so it is a unique identifier field.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Bronze type has null_rate 0.0 and distinct_count 5, with distinct_values
+      heliport, large_airport, medium_airport, seaplane_base, and small_airport.
+  - name: is_heliport
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: Bronze type has null_rate 0.0 and distinct_count 5 including heliport, so
+      a boolean heliport flag can record that kind without changing the source type column.
+  - name: name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Bronze name has null_rate 0.0 and distinct_count 9006, with samples such
+      as 28 de Noviembre Airport and Aalborg Airport.
+  - name: latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: Bronze latitude_deg has null_rate 0.0, min -79.777778, max 82.517263, and
+      samples such as -79.777778, so it can remain numeric decimal degrees.
+  - name: longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: Bronze longitude_deg has null_rate 0.0, min -179.876999, max 179.9757, and
+      samples such as -179.876999, so it can remain numeric decimal degrees.
+  - name: elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Bronze elevation_ft has null_rate 0.036988, null_count 335, min -1266.0,
+      max 14472.0, and integral samples such as -1266.0 and -210.0, so cast to INTEGER while
+      retaining nulls.
+  - name: continent
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Bronze continent has null_rate 0.0 and distinct_count 7, with distinct_values
+      AF, AN, AS, EU, NA, OC, and SA.
+  - name: iso_country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Bronze iso_country has null_rate 0.0 and distinct_count 239, with samples
+      such as AD and AE.
+  - name: iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Bronze iso_region has null_rate 0.0 and distinct_count 2169, with samples
+      such as AD-08 and AE-AZ.
+  - name: municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Bronze municipality has null_rate 0.039748, null_count 360, distinct_count
+      8049, and samples such as Aachen, so retain it nullable.
+  - name: scheduled_service
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Bronze scheduled_service has null_rate 0.0 and distinct_count 2, with distinct_values
+      no and yes.
+  - name: icao_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Bronze icao_code has null_rate 0.136579, null_count 1237, distinct_count
+      7820, and samples such as AGAF, so retain it nullable.
+  - name: iata_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Bronze iata_code has null_rate 0.0 and distinct_count 9057 equal to row_count
+      9057, with samples such as AAA and AAB.
+  - name: gps_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Bronze gps_code has null_rate 0.053881, null_count 488, distinct_count 8569,
+      and samples such as 03N and 05AA, so retain it nullable.
+  - name: local_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Bronze local_code has null_rate 0.636635, null_count 5766, distinct_count
+      3193, and samples such as 00C and 00F, so it is sparse and nullable.
+  - name: home_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Bronze home_link has null_rate 0.749034, null_count 6784, distinct_count
+      2272, and samples such as http://GillespieField.com/, so it is sparse and nullable.
+  - name: wikipedia_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Bronze wikipedia_link has null_rate 0.130838, null_count 1185, distinct_count
+      7870, and samples such as http://de.wikipedia.org/wiki/Albertus_Airport.
+  - name: keywords
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Bronze keywords has null_rate 0.679585, null_count 6155, distinct_count 2883,
+      and samples such as 06AZ and 17Z, so retain it nullable.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT id
+        FROM silver.silver_ourairports_airports
+        GROUP BY id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:113a01272f19c485ada9b62583be7449fbfd55b60fb304b18139a17614cf0ec2
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: no-exact-duplicates
+- property: decisionDedupeStrategy
+  value: not-required
+- property: decisionGrain
+  value: profiled-unique-id
+- property: decisionDroppedMetadataColumns
+  value: excluded-as-capture-artifacts
+- property: decisionRequiredCompleteColumns
+  value: required-zero-nulls
+- property: decisionDerivedHeliportFlag
+  value: heliport-boolean-flag
+- property: decisionElevationCast
+  value: cast-integral-decimal
+- property: decisionNullableCodeColumns
+  value: retained-nullable-codes
+- property: decisionSparseColumnRetention
+  value: retained-nullable-sparse
+- property: decisionScheduledServiceRepresentation
+  value: kept-text-yes-no

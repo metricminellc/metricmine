@@ -1,0 +1,213 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T13:48:52.467000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_airports
+name: Silver ourairports airports
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver reference table for cleaned OurAirports airport records, intended to provide
+    one row per airport for geographic analytics, code lookup, airport type filtering, and
+    downstream dimensional joins.
+  usage: Read the table by grain key id and treat id, ident, type, name, latitude_deg, longitude_deg,
+    continent, iso_country, iso_region, scheduled_service, has_scheduled_service, and iata_code
+    as required fields in this proposal; use nullable fields such as elevation_ft, icao_code,
+    gps_code, local_code, home_link, wikipedia_link, and keywords deliberately because their
+    profile null_rate values are nonzero.
+  limitations: No duplicate rows were removed because dataset.duplicate_row_rate is 0.0 against
+    row_count 9057; no null values were imputed and no rows were dropped, including sparse
+    fields such as local_code at null_rate 0.636635, home_link at null_rate 0.749034, and
+    keywords at null_rate 0.679585. Types are conservative because profile sample_values are
+    limited, so warehouse validation is needed before any integer or stricter coordinate casting.
+schema:
+- name: silver_ourairports_airports
+  physicalName: silver_ourairports_airports
+  logicalType: object
+  physicalType: table
+  description: Silver reference table for cleaned OurAirports airport records, intended to
+    provide one row per airport for geographic analytics, code lookup, airport type filtering,
+    and downstream dimensional joins.
+  properties:
+  - name: id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: null_rate 0.0 and distinct_count 9057 show the landed identifier is populated
+      and unique; sample_values such as 10309 and 10366 are retained as text because the profile
+      samples only ten values.
+  - name: ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 9057 indicate every row has a distinct ident;
+      sample_values such as 03N and 07FA show stable alphanumeric identifiers.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 5; distinct_values are heliport, large_airport,
+      medium_airport, seaplane_base, and small_airport, so this is a required airport classification.
+  - name: name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 9047 show the airport name is fully populated
+      but non-unique; sample_values such as A Coruna Airport and Aalborg Airport support keeping
+      it as descriptive text.
+  - name: latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: null_rate 0.0, min -79.777778, and max 82.517263 show complete latitude coverage;
+      sample_values are decimal coordinates, so it remains a required numeric field.
+  - name: longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: null_rate 0.0, min -179.876999, and max 179.9757 show complete longitude
+      coverage; sample_values are decimal coordinates, so it remains a required numeric field.
+  - name: elevation_ft
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: null_rate 0.036988 and null_count 335 show occasional missing elevations;
+      min -1266.0, max 14472.0, and whole-foot samples support numeric use without imputation
+      or row dropping.
+  - name: continent
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 7; distinct_values are AF, AN, AS, EU, NA,
+      OC, and SA, making it a required categorical region field.
+  - name: iso_country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 239; sample_values AD and AE show ISO country
+      codes, so the column is kept as required text.
+  - name: iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 2169; sample_values AD-08 and AE-DU show
+      ISO region codes, so the column is kept as required text.
+  - name: municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.039748 and null_count 360 show the locality is often populated
+      but optional; distinct_count 8049 and sample_values such as Aachen and Aarhus support
+      retaining the text field.
+  - name: scheduled_service
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 2; distinct_values no and yes indicate a
+      complete required service indicator in the bronze table.
+  - name: has_scheduled_service
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: scheduled_service has null_rate 0.0 and distinct_values no and yes; the derived
+      flag maps yes to true and no to false for boolean consumers.
+  - name: icao_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.136579 and null_count 1237 show optional ICAO coverage; distinct_count
+      7820 and sample_values such as AGAF and AGAR support retaining nullable codes.
+  - name: iata_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 9057 show complete coverage in the profile;
+      sample_values AAA and AAB indicate IATA-style codes, so it is retained as required text.
+  - name: gps_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.053881 and null_count 488 show missing GPS codes; distinct_count
+      8569 and sample_values such as 03N and 0CO2 support keeping the field nullable.
+  - name: local_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.636635 and null_count 5766 show this field is sparsely populated
+      above 0.5; distinct_count 3193 and sample_values 00C and 03N justify retaining it without
+      imputation.
+  - name: home_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.749034 and null_count 6784 show home_link is sparsely populated
+      above 0.5; distinct_count 2272 and URL sample_values indicate an optional link field.
+  - name: wikipedia_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.130838 and null_count 1185 show the field is mostly populated
+      but optional; distinct_count 7870 and Wikipedia URL samples support retaining it nullable.
+  - name: keywords
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.679585 and null_count 6155 show keywords are sparsely populated
+      above 0.5; distinct_count 2883 and sample_values such as comma-separated aliases justify
+      retaining the field nullable.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT id
+        FROM silver.silver_ourairports_airports
+        GROUP BY id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:113a01272f19c485ada9b62583be7449fbfd55b60fb304b18139a17614cf0ec2
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: no-exact-duplicates
+- property: decisionGrain
+  value: id-unique-grain
+- property: decisionAirbyteMetadata
+  value: dropped-capture-metadata
+- property: decisionScheduledServiceFlag
+  value: derive-boolean-flag
+- property: decisionNullHandling
+  value: retained-nullable-not-imputed
+- property: decisionSparseOptionalFields
+  value: retained-high-null-nullable
+- property: decisionTypeCasts
+  value: no-unsafe-type-casts

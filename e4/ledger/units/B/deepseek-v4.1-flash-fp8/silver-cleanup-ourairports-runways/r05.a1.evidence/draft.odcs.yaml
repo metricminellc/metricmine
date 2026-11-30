@@ -1,0 +1,209 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T13:18:05.966000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_runways
+name: Silver ourairports runways
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'Silver runways table: one row per OurAirports runway, cleaned from bronze ourairports_runways,
+    with capture metadata removed, measures typed, and identifiers preserved for airport joins.'
+  usage: Read id as the row grain and join airport_ref to airport-level data; handle null
+    measurement fields deliberately because they are retained, and treat lighted and closed
+    as booleans.
+  limitations: Cleanup does not impute missing measurements; null rates reach 0.899907 in
+    he_displaced_threshold_ft and 0.884201 in le_displaced_threshold_ft, and no dedupe was
+    applied because duplicate_row_rate is 0.0. Coordinate and heading columns retain DECIMAL(38,9)
+    precision rather than a narrowed type.
+schema:
+- name: silver_ourairports_runways
+  physicalName: silver_ourairports_runways
+  logicalType: object
+  physicalType: table
+  description: 'Silver runways table: one row per OurAirports runway, cleaned from bronze
+    ourairports_runways, with capture metadata removed, measures typed, and identifiers preserved
+    for airport joins.'
+  properties:
+  - name: id
+    logicalType: integer
+    physicalType: BIGINT
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Samples such as '232758' and '232759' are integral, null_rate is 0.0, and
+      distinct_count is 10760 equal to row_count, so the VARCHAR id casts to BIGINT without
+      loss.
+  - name: airport_ref
+    logicalType: integer
+    physicalType: BIGINT
+    required: true
+    description: Samples such as '10309' and '1058' are integral strings and null_rate is
+      0.0 across 7591 distinct values, so airport_ref casts to BIGINT.
+  - name: airport_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Samples such as '03N', '07FA', and '0CO2' carry leading zeros and letters,
+      so airport_ident stays VARCHAR despite null_rate 0.0 and 7591 distinct values.
+  - name: length_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Samples 0.0, 2.0, and 20.0 with min 0.0 and max 16798.0 are integral, while
+      null_rate 0.007993 (86 nulls) is retained, so the DECIMAL(38,9) column casts to INTEGER.
+  - name: width_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Samples 1.0, 10.0, and 15.0 with min 1.0 and max 7000.0 are integral; null_rate
+      0.082528 (888 nulls) is retained as nullable.
+  - name: surface
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Samples such as 'ASP', 'ASP-G', and 'ASPH-CONC' are text across 239 distinct
+      values, and null_rate 0.022955 (247 nulls) is retained.
+  - name: lighted
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: distinct_values are [0.0, 1.0] with null_rate 0.0, so the DECIMAL(38,9) flag
+      casts to BOOLEAN.
+  - name: closed
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: distinct_values are [0.0, 1.0] with null_rate 0.0, so the DECIMAL(38,9) flag
+      casts to BOOLEAN.
+  - name: le_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Samples '-', '.', '00', and '01C' are text across 199 distinct values; null_rate
+      0.001022 (11 nulls) is retained.
+  - name: le_latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: Fractional samples range from -62.187801 to 82.512802 across 8333 distinct
+      values, with null_rate 0.220911 (2377 nulls) retained; landed DECIMAL(38,9) precision
+      is kept.
+  - name: le_longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: Samples range from -179.881256 to 179.338837 across 8290 distinct values,
+      and null_rate 0.221283 (2381 nulls) is retained.
+  - name: le_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Samples -1246.0, -184.0, and -127.0 plus min -1246.0 and max 13202.0 are
+      integral; null_rate 0.276301 (2973 nulls) is retained.
+  - name: le_heading_degt
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: Samples 0.0, 0.2, and 1.12 span min 0.0 to max 360.0 across 1458 distinct
+      values, and null_rate 0.228346 (2457 nulls) is retained.
+  - name: le_displaced_threshold_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Samples 1.0, 2.0, and 10.0 plus min 1.0 and max 4250.0 are integral; null_rate
+      0.884201 (9514 nulls) is very high but retained, so the column is sparsely populated.
+  - name: he_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Samples '-', '.', '00', and '01' are text across 177 distinct values; null_rate
+      0.004926 (53 nulls) is retained.
+  - name: he_latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: Fractional samples range from -62.193901 to 82.522797 across 8319 distinct
+      values, and null_rate 0.222212 (2391 nulls) is retained.
+  - name: he_longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: Samples range from -179.873184 to 179.343002 across 8265 distinct values,
+      with null_rate 0.222212 (2391 nulls) retained.
+  - name: he_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Samples -1210.0, -181.0, and -135.0 plus min -1210.0 and max 13314.0 are
+      integral; null_rate 0.276208 (2972 nulls) is retained.
+  - name: he_heading_degt
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: Samples 0.0, 0.1, and 0.2 span min 0.0 to max 362.0 across 1457 distinct
+      values, and null_rate 0.227138 (2444 nulls) is retained.
+  - name: he_displaced_threshold_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Samples 10.0, 30.0, and 33.0 plus min 10.0 and max 4790.0 are integral; null_rate
+      0.899907 (9683 nulls) is very high but retained, so the column is sparsely populated.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT id
+        FROM silver.silver_ourairports_runways
+        GROUP BY id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:02990e96b848ac4edf287fdcca8136ca6b04008ab98d2a2f5287e450b0eecb33
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-zero-duplicate-rate
+- property: decisionGrain
+  value: id-unique-not-null
+- property: decisionAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionIntegralMeasures
+  value: cast-integral-decimals-to-integer
+- property: decisionBinaryFlags
+  value: cast-0-1-to-boolean
+- property: decisionSparseNulls
+  value: retained-nullable
+- property: decisionIdentifiersAsText
+  value: identifier-text-preserved
+- property: decisionCoordinatePrecision
+  value: landed-decimal-precision-retained
+- property: decisionNumericIdentifiers
+  value: cast-integral-strings-to-bigint

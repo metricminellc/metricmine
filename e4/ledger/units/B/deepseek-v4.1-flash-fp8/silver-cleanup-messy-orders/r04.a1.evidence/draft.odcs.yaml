@@ -1,0 +1,197 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T11:10:53.314000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_messy_orders
+name: Silver messy orders
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'silver_messy_orders is the cleaned line-level order table built from bronze messy_orders
+    (5000 landed rows): one row per order line with typed prices and timestamps, normalized
+    status, and capture metadata removed, feeding revenue, cancellation and shipping analysis.'
+  usage: Join and aggregate on the grain order_id plus line_no, and treat order_ts as the
+    event time. Read qty and ship_date as text and parse them deliberately downstream rather
+    than relying on an implicit cast; filter is_cancelled rather than string-matching status;
+    expect customer_email and notes to be absent on most rows and never join on customer_email.
+  limitations: Cleanup resolved exact duplicates only (duplicate_row_rate 0.08 of 5000 rows,
+    roughly 400 removed) and does not attempt clock-drift matching. qty stays text because
+    of a 'three' sample (10 nulls, 0.002) and ship_date stays text because its samples span
+    five date formats, 'TBD' and empty strings over 1320 nulls (0.264). customer_email (97%
+    null) and notes (61% null) are retained nullable and unpopulated for most rows, and one
+    notes sample is truncated at the profiler's 120-character cap so it is only a prefix.
+    unit_price is narrowed from DECIMAL(38,9) to DECIMAL(12,2) on the observed range -5.0
+    to 1250.0, and the declared grain order_id plus line_no remains unverified until a reviewer
+    measures it against the warehouse.
+schema:
+- name: silver_messy_orders
+  physicalName: silver_messy_orders
+  logicalType: object
+  physicalType: table
+  description: 'silver_messy_orders is the cleaned line-level order table built from bronze
+    messy_orders (5000 landed rows): one row per order line with typed prices and timestamps,
+    normalized status, and capture metadata removed, feeding revenue, cancellation and shipping
+    analysis.'
+  properties:
+  - name: order_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: VARCHAR with 4000 distinct values over 5000 rows and null_rate 0.0; every
+      sample is zero-padded text (ORD-100001), so the column stays text and is renamed from
+      the landed 'Order ID' to snake_case order_id.
+  - name: line_no
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: distinct_count 7 with min 1 and max 7 and null_rate 0.0, so the landed INTEGER
+      already holds one line number per order and is only renamed to line_no.
+  - name: sku
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count 320 and null_rate 0.0, and the samples mix numeric-looking
+      codes (10002), alphanumeric codes (84029E) and words (BANK CHARGES, DOT), so sku stays
+      VARCHAR rather than being cast to an integer.
+  - name: qty
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 41 distinct values with null_count 10 (null_rate 0.002); samples include
+      '2.0' and the word 'three' next to plain integers, so a numeric cast is not safe for
+      every value and qty stays VARCHAR with nulls retained.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(12,2)
+    required: true
+    description: DECIMAL(38,9) with min -5.0, max 1250.0, 212 distinct values and null_rate
+      0.0; every sample carries at most two decimal places (0.42, 0.85, 2.55), so the column
+      is cast to DECIMAL(12,2), which covers the observed range.
+  - name: order_ts
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: 1880 distinct values with null_rate 0.0, and all ten samples share the ISO
+      shape '2024-01-05 09:15:00', so the landed VARCHAR is cast to TIMESTAMP.
+  - name: ship_date
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 1320 (null_rate 0.264) and 44 distinct values whose samples disagree
+      on format (2024-01-07, 01/07/2024, 07.01.2024, 2024-1-9, Jan 9 2024, 'TBD' and empty
+      string), so no single date cast is defensible and ship_date stays VARCHAR.
+  - name: customer_email
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 4850 gives a null_rate of 0.97, so the column is sparsely populated
+      (roughly 150 populated rows over 140 distinct values) and is retained nullable as a
+      contact attribute rather than an identifier.
+  - name: notes
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 3050 (null_rate 0.61); free text such as 'Ring twice' and 'Signature
+      required' is retained nullable, and the longest sample is cut at the profiler's 120-character
+      cap so it is only a prefix of the stored value.
+  - name: status
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and 5 distinct values (CANCELLED, Shipped, cancelled, pending,
+      shipped) that collapse to three statuses once case is normalized, so status stays VARCHAR
+      and is lowercased on ingest.
+  - name: is_gift
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 60 nulls (null_rate 0.012) and four values (Y, N, yes, no) encoding two states;
+      because Y/N and yes/no do not all cast to BOOLEAN, is_gift stays VARCHAR with nulls
+      retained.
+  - name: source_system
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count 1 with the only value 'legacy_pos' and null_rate 0.0; the
+      constant is kept as a lineage marker instead of being dropped.
+  - name: is_cancelled
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: status carries both CANCELLED and cancelled among its 5 distinct values,
+      so is_cancelled is derived as TRUE for either spelling and exposes the cancelled share
+      as a BOOLEAN while status keeps its own keep action.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (order_id, line_no) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT order_id, line_no
+        FROM silver.silver_messy_orders
+        GROUP BY order_id, line_no
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:d1da76a822e52f615a30282b009dcd11643e0c6a9a98c3ff0dcaaa057b946286
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionGrain
+  value: order-id-plus-line-no
+- property: decisionExactDuplicates
+  value: dedupe-full-business-row
+- property: decisionDroppedCaptureColumns
+  value: excluded-as-capture-artifacts
+- property: decisionQtyRetainedText
+  value: retained-as-text-no-cast
+- property: decisionShipDateRetainedText
+  value: retained-as-text-mixed-formats
+- property: decisionOrderTsCast
+  value: cast-iso-text-to-timestamp
+- property: decisionUnitPriceScale
+  value: narrowed-to-decimal-12-2
+- property: decisionNullCustomerEmail
+  value: retained-nullable-sparse
+- property: decisionNullNotes
+  value: retained-nullable-free-text
+- property: decisionNotesUntrustedContent
+  value: treated-as-untrusted-text
+- property: decisionStatusNormalization
+  value: lowercased-on-ingest
+- property: decisionCancelledFlag
+  value: derived-from-status
+- property: decisionIsGiftRetainedText
+  value: retained-as-text-awaiting-mapping
+- property: decisionSkuRetainedText
+  value: retained-as-text-codes
+- property: decisionSourceSystemConstant
+  value: retained-as-lineage-marker

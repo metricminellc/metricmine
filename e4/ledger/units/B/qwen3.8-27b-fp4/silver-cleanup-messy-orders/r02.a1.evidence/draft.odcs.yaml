@@ -1,0 +1,188 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T06:25:51.505000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_order_lines
+name: Silver order lines
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver layer for order line items captured from a legacy POS system (bronze.messy_orders).
+    Each row is one line within an order, identified by order_id and line_no, and carries
+    SKU, quantity, unit price, order timestamp, shipping date, customer email, delivery notes,
+    status, and a gift flag. Feeds order reporting, revenue analytics, and downstream conformed
+    fact tables.
+  usage: Read one row as one order line. Filter by status to isolate shipped vs pending vs
+    cancelled orders, noting that casing is inconsistent ('CANCELLED' vs 'cancelled'). Use
+    is_gift_flag (BOOLEAN) for clean gift segmentation; the raw is_gift text column is retained
+    for audit. The qty column is free-text and may contain non-numeric values such as 'three';
+    consumers must parse or flag before arithmetic. The ship_date column is free-text with
+    at least six incompatible formats and cannot be used in date arithmetic without a downstream
+    parse. 400 exact duplicate rows were removed on (order_id, line_no), so the 4,600 remaining
+    rows each represent a unique order line.
+  limitations: Three Airbyte metadata columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta)
+    were dropped and cannot support row-level lineage back to the raw capture. The qty column
+    (null_rate 0.002) retains non-numeric samples ('three','2.0') and therefore cannot be
+    used in numeric aggregations without a parse step. The ship_date column (null_rate 0.264)
+    carries at least six incompatible date formats plus 'TBD' and empty strings, preventing
+    a DATE cast. The customer_email column is 97 % null and notes is 61 % null; both are retained
+    as nullable and will be sparsely populated. Status values have inconsistent casing and
+    have not been normalized. 400 exact duplicate rows (8 % of 5,000) were removed via deduplication
+    on (order_id, line_no).
+schema:
+- name: silver_order_lines
+  physicalName: silver_order_lines
+  logicalType: object
+  physicalType: table
+  description: Silver layer for order line items captured from a legacy POS system (bronze.messy_orders).
+    Each row is one line within an order, identified by order_id and line_no, and carries
+    SKU, quantity, unit price, order timestamp, shipping date, customer email, delivery notes,
+    status, and a gift flag. Feeds order reporting, revenue analytics, and downstream conformed
+    fact tables.
+  properties:
+  - name: order_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: null_rate 0.0 and distinct_count 4,000 (samples ORD-100001 through ORD-100010)
+      confirm a non-null business identifier; renamed from 'Order ID' to snake_case.
+  - name: line_no
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: null_rate 0.0, min 1, max 7, distinct_count 7; integer line-item sequence
+      within an order. Renamed from CamelCase 'LineNo' to snake_case.
+  - name: sku
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0, distinct_count 320; samples include alphanumeric codes ('84029E')
+      and plain-text descriptors ('BANK CHARGES','DOT'), so the column is retained as free-text
+      VARCHAR.
+  - name: qty
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.002 (10 nulls of 5,000); samples mix integers ('1','12'), a decimal
+      ('2.0'), and a word ('three'), so the column cannot be safely cast to a numeric type
+      and is retained as VARCHAR.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(10,2)
+    required: true
+    description: null_rate 0.0, min -5.0, max 1,250.0, all 10 samples numeric with at most
+      two decimal places; cast from DECIMAL(38,9) to DECIMAL(10,2) to remove extraneous precision.
+  - name: order_ts
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: null_rate 0.0, distinct_count 1,880; all 10 samples are consistently formatted
+      'YYYY-MM-DD HH:MM:SS' strings, supporting a safe cast from VARCHAR to TIMESTAMP.
+  - name: ship_date
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.264 (1,320 nulls); distinct values include at least six incompatible
+      formats ('01/07/2024','07.01.2024','2024-01-07','Jan 9 2024','TBD', empty string), so
+      the column is retained as VARCHAR and cannot be cast to DATE.
+  - name: customer_email
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.97 (4,850 of 5,000 rows null); the 140 distinct non-null values
+      are standard email addresses. Column is sparsely populated and retained as nullable
+      VARCHAR.
+  - name: notes
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.61 (3,050 nulls); 2,100 distinct free-text delivery instructions.
+      Column is sparsely populated and retained as nullable VARCHAR.
+  - name: status
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0, distinct_count 5 with inconsistent casing ('CANCELLED'/'cancelled','Shipped'/'shipped','pending');
+      retained as VARCHAR with mixed-case values for downstream normalization.
+  - name: is_gift
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.012 (60 nulls); distinct values 'Y','N','yes','no' represent
+      a boolean in inconsistent text form; retained as nullable VARCHAR alongside a derived
+      boolean flag.
+  - name: is_gift_flag
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: false
+    description: Derived from is_gift values 'Y'/'yes' → true, 'N'/'no' → false, null → null;
+      provides a clean boolean for downstream segmentation while preserving the original text
+      column.
+  - name: source_system
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0, single distinct value 'legacy_pos'; constant provenance column
+      retained for traceability.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (order_id, line_no) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT order_id, line_no
+        FROM silver.silver_order_lines
+        GROUP BY order_id, line_no
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:d1da76a822e52f615a30282b009dcd11643e0c6a9a98c3ff0dcaaa057b946286
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: removed-on-grain
+- property: decisionGrain
+  value: order-line-item
+- property: decisionQtyNotCast
+  value: retained-text
+- property: decisionShipDateNotCast
+  value: retained-text
+- property: decisionStatusCasing
+  value: left-as-landed
+- property: decisionIsGiftFlag
+  value: derived-boolean
+- property: decisionUnitPriceCast
+  value: narrowed-decimal
+- property: decisionDroppedMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionSparseColumns
+  value: retained-nullable

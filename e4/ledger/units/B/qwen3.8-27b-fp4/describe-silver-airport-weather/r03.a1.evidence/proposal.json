@@ -1,0 +1,231 @@
+{
+  "changes": [],
+  "columns": [
+    {
+      "description": "IATA airport identifier for the observation; one of the three New York-area airports served by this table (EWR, JFK, LGA).",
+      "logical_type": "string",
+      "name": "airport_code",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0 (0 nulls of 13014 rows), distinct_count 3 with values EWR, JFK, LGA; VARCHAR with no nulls maps to required string.",
+      "required": true
+    },
+    {
+      "description": "The UTC hour at which the weather observation was taken; the primary time axis for this table.",
+      "logical_type": "date",
+      "name": "observed_hour_utc",
+      "physical_type": "TIMESTAMP",
+      "rationale": "null_rate 0.0, distinct_count 4341 spanning 2013-01-01T06:00:00 to 2013-07-01T03:00:00; samples show consecutive hourly readings.",
+      "required": true
+    },
+    {
+      "description": "The calendar date (local time zone) on which the observation was recorded; derived from the UTC hour and the airport's offset.",
+      "logical_type": "date",
+      "name": "observed_date_local",
+      "physical_type": "DATE",
+      "rationale": "null_rate 0.0, distinct_count 181 spanning 2013-01-01 to 2013-06-30, consistent with ~6 months of daily dates.",
+      "required": true
+    },
+    {
+      "description": "The hour of day (0–23) in the airport's local time zone at the moment of observation.",
+      "logical_type": "integer",
+      "name": "observed_hour_local",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0, distinct_count 24 with min 0 and max 23, exactly the full hour-of-day range.",
+      "required": true
+    },
+    {
+      "description": "Air temperature in degrees Fahrenheit at the time of observation.",
+      "logical_type": "number",
+      "name": "temp_f",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.0, distinct_count 130, min 10.94 max 93.92; values span a plausible six-month seasonal range.",
+      "required": true
+    },
+    {
+      "description": "Dew-point temperature in degrees Fahrenheit; can be negative in winter months.",
+      "logical_type": "number",
+      "name": "dewpoint_f",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.0, distinct_count 119, min −9.94 max 73.94; the negative minimum reflects cold-season readings.",
+      "required": true
+    },
+    {
+      "description": "Relative humidity as a percentage (0–100).",
+      "logical_type": "number",
+      "name": "humidity_pct",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.0, distinct_count 2178, min 12.74 max 100.0; the upper bound of 100 confirms a percentage scale.",
+      "required": true
+    },
+    {
+      "description": "Wind direction in degrees from north (0–360); null when the station did not report a direction reading.",
+      "logical_type": "integer",
+      "name": "wind_dir_degrees",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.016828 (219 nulls of 13014), distinct_count 37, min 0 max 360; the 1.7 % null rate forces required=false.",
+      "required": false
+    },
+    {
+      "description": "Sustained wind speed in miles per hour; null is rare and likely a sensor gap.",
+      "logical_type": "number",
+      "name": "wind_speed_mph",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.000154 (2 nulls of 13014), distinct_count 36, min 0.0 max 1048.36058; the two nulls force required=false, and the 1048 mph maximum is an outlier worth reviewer attention.",
+      "required": false
+    },
+    {
+      "description": "Peak wind gust in miles per hour over the observation hour; reported only when a gust exceeding the sustained wind was recorded.",
+      "logical_type": "number",
+      "name": "wind_gust_mph",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.745505 (9702 nulls of 13014), distinct_count 35, min 16.11092 max 62.14212; the high null rate reflects that most hours have no qualifying gust.",
+      "required": false
+    },
+    {
+      "description": "Total precipitation in inches accumulated during the observation hour.",
+      "logical_type": "number",
+      "name": "precip_inches",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.0, distinct_count 50, min 0.0 max 1.06; most hours report 0.0 with the maximum near one inch per hour.",
+      "required": true
+    },
+    {
+      "description": "Station-level barometric pressure in millibars; missing for a small fraction of readings where the sensor was not reporting.",
+      "logical_type": "number",
+      "name": "pressure_mb",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.114953 (1496 nulls of 13014), distinct_count 430, min 983.8 max 1038.4; the 11.5 % null rate forces required=false.",
+      "required": false
+    },
+    {
+      "description": "Horizontal visibility in miles, reported at the discrete increments the METAR/ASOS source uses (0 through 10 SM).",
+      "logical_type": "number",
+      "name": "visibility_miles",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.0, distinct_count 20 with the full distinct_values list (0.0, 0.06, 0.12, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0); the discrete increments confirm a closed reporting scale.",
+      "required": true
+    },
+    {
+      "description": "Full ICAO/FAA name of the airport, denormalized alongside airport_code for readability in downstream reports.",
+      "logical_type": "string",
+      "name": "airport_name",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0, distinct_count 3 with values 'John F. Kennedy International Airport', 'LaGuardia Airport', 'Newark Liberty International Airport'; 1:1 with airport_code.",
+      "required": true
+    },
+    {
+      "description": "Municipality in which the airport resides (New York or Newark).",
+      "logical_type": "string",
+      "name": "airport_municipality",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0, distinct_count 2 with values 'New York' and 'Newark'; EWR maps to Newark, JFK and LGA to New York.",
+      "required": true
+    },
+    {
+      "description": "Elevation of the airport airfield in feet above mean sea level; a static reference attribute repeated on every row for that airport.",
+      "logical_type": "integer",
+      "name": "airport_elevation_ft",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0, distinct_count 3 with values 13, 18, 21; one value per airport, constant across all rows.",
+      "required": true
+    },
+    {
+      "description": "Length of the airport's longest runway in feet; a static reference attribute repeated on every row for that airport.",
+      "logical_type": "integer",
+      "name": "airport_longest_runway_ft",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0, distinct_count 3 with values 7002, 11000, 14511; one value per airport, constant across all rows.",
+      "required": true
+    },
+    {
+      "description": "The timestamp at which the row was ingested into the warehouse; all rows share a 3-second window indicating a single batch load.",
+      "logical_type": "date",
+      "name": "captured_at",
+      "physical_type": "TIMESTAMP",
+      "rationale": "null_rate 0.0, distinct_count 3 spanning 2026-09-02T23:26:11 to 2026-09-02T23:26:13; the tight range shows a one-time full load rather than incremental inserts.",
+      "required": true
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionGrainKeys",
+      "rationale": "3 airports × 4341 distinct UTC hours ≈ 13023, matching the 13014 row count (the 9-row gap reflects a few airports missing one or two hours); duplicate_row_rate 0.0 confirms no exact row repeats, and no smaller tuple (single airport_code or single observed_hour_utc) can identify 13014 rows.",
+      "value": "airport_code+observed_hour_utc"
+    },
+    {
+      "key": "decisionSparseColumns",
+      "rationale": "wind_gust_mph is null 74.6 % of the time, pressure_mb 11.5 %, wind_dir_degrees 1.7 %; each represents a genuine absence of a sensor reading rather than a schema defect, so they are retained as nullable rather than dropped.",
+      "value": "wind_gust_mph+pressure_mb+wind_dir_degrees"
+    },
+    {
+      "key": "decisionCapturedAt",
+      "rationale": "captured_at has only 3 distinct values spanning 2 seconds (23:26:11–23:26:13 on 2026-09-02), confirming the entire 13014-row table was ingested in one batch; it is a load audit stamp, not a per-observation event time.",
+      "value": "single-batch-load"
+    }
+  ],
+  "grain_keys": [
+    "airport_code",
+    "observed_hour_utc"
+  ],
+  "limitations": "The profile shows a single load batch (captured_at spans 3 seconds), so there is no incremental-refresh signal in this table as profiled. wind_gust_mph is null for 74.5 % of rows and pressure_mb for 11.5 %, reflecting genuine missing sensor data rather than schema gaps. The maximum wind_speed_mph value of 1048.36 mph is physically implausible for a surface observation and may be a source-data artifact that the contract does not reject (no upper-bound rule is imposed); a reviewer should confirm whether an out-of-range check is warranted. No Airbyte metadata columns are present in this table.",
+  "proposed_version": "1.0.0",
+  "purpose": "Hourly surface-weather observations for three New York-area airports (EWR, JFK, LGA) covering 2013-01-01 through 2013-07-01, recording temperature, dew point, relative humidity, wind direction/speed/gust, precipitation, barometric pressure, and visibility, with denormalized airport reference attributes and a warehouse load timestamp.",
+  "quality_rules": [
+    {
+      "column": "",
+      "kind": "row_count_positive",
+      "rationale": "The table holds 13014 rows; a contract that allows zero rows would mask a silent pipeline failure.",
+      "values": []
+    },
+    {
+      "column": "",
+      "kind": "grain_unique",
+      "rationale": "duplicate_row_rate is 0.0 across all 13014 rows, so no two rows share the same (airport_code, observed_hour_utc) pair.",
+      "values": []
+    },
+    {
+      "column": "airport_code",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0 (0 nulls of 13014); the grain key must never be null for the grain_unique rule to be meaningful.",
+      "values": []
+    },
+    {
+      "column": "observed_hour_utc",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0 (0 nulls of 13014); the grain key must never be null for the grain_unique rule to be meaningful.",
+      "values": []
+    },
+    {
+      "column": "observed_hour_local",
+      "kind": "non_negative",
+      "rationale": "min 0 max 23 with distinct_count 24; a negative hour-of-day is physically impossible.",
+      "values": []
+    },
+    {
+      "column": "precip_inches",
+      "kind": "non_negative",
+      "rationale": "min 0.0 max 1.06; negative precipitation accumulation is physically invalid.",
+      "values": []
+    },
+    {
+      "column": "wind_speed_mph",
+      "kind": "non_negative",
+      "rationale": "min 0.0; a negative wind speed has no physical meaning and would indicate a source-data error.",
+      "values": []
+    },
+    {
+      "column": "airport_code",
+      "kind": "accepted_values_subset",
+      "rationale": "distinct_count 3 with the complete distinct_values list EWR, JFK, LGA; the table is scoped to these three airports and no other code should appear.",
+      "values": [
+        "EWR",
+        "JFK",
+        "LGA"
+      ]
+    }
+  ],
+  "stance": "describe",
+  "target_schema": "silver",
+  "target_table": "silver_airport_weather",
+  "usage": "Read at the grain of one row per airport per observed UTC hour (airport_code + observed_hour_utc). Join on airport_code to fan out to other airport-scoped tables; use observed_hour_utc for time-series alignment. Handle the nullable columns—wind_gust_mph (75 % null), pressure_mb (11 % null), wind_dir_degrees (2 % null), wind_speed_mph (rare null)—with COALESCE or an explicit null filter. The static airport attributes (name, municipality, elevation, runway length) are repeated on every row for convenience; do not expect them to change within the table."
+}

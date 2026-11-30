@@ -1,0 +1,302 @@
+{
+  "aggregations": [],
+  "category_description": "One row of this fact is one scheduled flight leg: a carrier operating a flight number from an origin airport to a destination airport on a flight date at a scheduled departure time, timestamped by its departure hour in UTC. Each row carries the leg's delay, air-time, and distance measures together with carrier, airport, aircraft, and schedule attributes.",
+  "category_name": "flight_legs",
+  "degenerate_identifiers": [
+    {
+      "name": "flight_leg_identity",
+      "of": [
+        "flight_date",
+        "carrier_code",
+        "flight_number",
+        "origin_airport",
+        "dest_airport",
+        "sched_dep_hhmm"
+      ],
+      "source": "derived"
+    }
+  ],
+  "entity_group": "flight_legs",
+  "fields": [
+    {
+      "description": "Calendar date of the scheduled flight, with samples from 2013-01-01 through 2013-06-30 across 181 distinct dates and no nulls, making it a dimension and part of the flight-leg identity rather than the event timestamp.",
+      "logical_type": "date",
+      "mapping_role": "dimension",
+      "name": "flight_date",
+      "physical_type": "DATE",
+      "required": true
+    },
+    {
+      "description": "Two-letter airline code; the distinct values run from 9E through YV across 16 carriers with no nulls, so it is a dimension and identity component.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "carrier_code",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Airline flight number stored as an integer numbered 1 through 8500 in the samples, so it is a numeric identifier and therefore a dimension, not a measure.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "flight_number",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Three-letter origin airport code; distinct values are EWR, JFK, and LGA with no nulls, so it is a dimension and identity component.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "origin_airport",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Scheduled departure time encoded as an HHMM integer from 500 to 2359 with no nulls, so it is a time-of-day code and a dimension and identity component rather than a measure.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "sched_dep_hhmm",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Three-letter destination airport code with 100 distinct values such as ABQ and ATL and no nulls, so it is a dimension and identity component.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "dest_airport",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Aircraft tail number such as D942DN or N0EGMQ; the column is nullable at 0.009154 (1521 rows), plausibly cancelled flights without an assigned airframe, and it is a dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "tail_number",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Cancellation flag carrying only false and true with no nulls, so it is a dimension that consumers can filter on rather than a measure.",
+      "logical_type": "boolean",
+      "mapping_role": "dimension",
+      "name": "is_cancelled",
+      "physical_type": "BOOLEAN",
+      "required": true
+    },
+    {
+      "description": "Actual departure time encoded as an HHMM integer from 1 to 2400; it is nullable at 0.029388 (4883 rows), matching cancelled flights, and is a time-of-day code held as a dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "dep_hhmm",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Departure delay in minutes ranging from -33 to 1301, with negative samples such as -33 and -30 showing early departures, so it is a measure; it is nullable at 0.029388 for cancelled flights.",
+      "logical_type": "integer",
+      "mapping_role": "measure",
+      "name": "dep_delay_minutes",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Actual arrival time encoded as an HHMM integer from 1 to 2400; it is nullable at 0.0307 (5101 rows), so it is a nullable time-of-day code held as a dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "arr_hhmm",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Scheduled arrival time encoded as an HHMM integer from 1 to 2359 with samples starting at 1, making it a time-of-day code held as a dimension; the profile records no nulls.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "sched_arr_hhmm",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Arrival delay in minutes ranging from -86 to 1272, with negative samples such as -86 and -79 showing early arrivals, so it is a measure; it is nullable at 0.032981.",
+      "logical_type": "integer",
+      "mapping_role": "measure",
+      "name": "arr_delay_minutes",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Minutes in the air ranging from 20 to 695 across 484 distinct values, so it is an additive flight measure; it is nullable at 0.032981 for cancelled or unoperated flights.",
+      "logical_type": "integer",
+      "mapping_role": "measure",
+      "name": "air_time_minutes",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Great-circle route distance in miles from 80 to 4983, with no nulls, so it is a measure that can be summed and compared across flights.",
+      "logical_type": "integer",
+      "mapping_role": "measure",
+      "name": "distance_miles",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Scheduled departure hour of day, with the 19 distinct values running from 5 to 23 and no nulls, so it is a labeling attribute held as a dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "sched_dep_hour_local",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Scheduled departure minute within the hour, with 60 distinct values from 0 to 59 and no nulls, so it is a time-of-day label held as a dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "sched_dep_minute_local",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Departure hour in UTC by which the event is timestamped; every sample resolves to an exact hour such as 2013-01-01T10:00:00 with no minutes, seconds, or nulls, so the finest grain it supports is hour.",
+      "logical_type": "date",
+      "mapping_role": "time",
+      "name": "departure_hour_utc",
+      "physical_type": "TIMESTAMP",
+      "required": true
+    },
+    {
+      "description": "Full airline name such as Delta Air Lines Inc. or JetBlue Airways, with 16 distinct values and no nulls, so it is a descriptive dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "carrier_name",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Aircraft manufacturer such as BOEING or AIRBUS; the column is nullable at 0.160426 (26656 rows) and is a descriptive dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "aircraft_manufacturer",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Aircraft model designation with samples such as 150 and 172E across 121 distinct values; it is nullable at 0.160426 and is a descriptive dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "aircraft_model",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Year the airframe was manufactured, ranging from 1956 to 2013; the column is nullable at 0.176531, and the value labels the aircraft rather than measuring the flight, so it is a dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "aircraft_manufacture_year",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Seats configured on the airframe, with samples from 2 to 14 across 47 distinct values; it is nullable at 0.160426 and describes the aircraft, so it is held as a dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "aircraft_seat_count",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Engine type with six distinct values such as Turbo-fan and Turbo-prop; the column is nullable at 0.160426 and is a descriptive dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "aircraft_engine_type",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Full origin airport name with three distinct values including LaGuardia Airport and no nulls, so it is a descriptive dimension for the New York-area origins.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "origin_airport_name",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "City served by the origin airport, with the only values being New York and Newark and no nulls, so it is a geographic dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "origin_municipality",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Origin airport elevation in feet, with only three distinct values (13, 18, and 21) and no nulls, so it is a fixed airport attribute held as a dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "origin_elevation_ft",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Longest origin runway in feet, with only three distinct values (7002, 11000, and 14511) and no nulls, so it is a fixed airport attribute held as a dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "origin_longest_runway_ft",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Full destination airport name with samples such as Boston Logan International Airport; the column is nullable at 0.02089 (3471 rows) and is a descriptive dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "dest_airport_name",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "City served by the destination airport, with samples such as Albany and Albuquerque; the column is nullable at 0.02089 and is a geographic dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "dest_municipality",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "ISO region code of the destination such as US-GA or PR-U-A across 45 distinct values; the column is nullable at 0.02089 and is a geographic dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "dest_iso_region",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Destination airport elevation in feet from 3 to 6606; the column is nullable at 0.02089, and because it is a fixed airport attribute it is held as a dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "dest_elevation_ft",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Longest destination runway in feet from 5076 to 16000; the column is nullable at 0.02089, and because it is a fixed airport attribute it is held as a dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "dest_longest_runway_ft",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Pipeline capture timestamp whose 16 distinct samples span only 2026-09-02T23:25:51 to 2026-09-02T23:26:06, identifying it as ingestion metadata rather than the flight event time, so it is a dimension.",
+      "logical_type": "date",
+      "mapping_role": "dimension",
+      "name": "captured_at",
+      "physical_type": "TIMESTAMP",
+      "required": true
+    }
+  ],
+  "grain_rationale": "The profile reports row_count 166158 and duplicate_row_rate 0.0, so the source carries no exact duplicate rows for the identity to absorb and each row can stand as one event. No single column is unique on its own — the highest distinct_count is 3825 for tail_number, which is itself nullable at 0.009154, and flight_number reaches only 2994 — so the grain is transaction with a derived identity computed over the scheduled flight line: flight_date, carrier_code, flight_number, origin_airport, dest_airport, and sched_dep_hhmm, none of which is nullable.",
+  "grain_type": "transaction",
+  "limitations": "This mapping deliberately does not filter or exclude cancelled flights, which consumers must handle via is_cancelled. It also leaves delay, air-time, and actual-time measures nullable in line with the profile: dep_hhmm and dep_delay_minutes are null at 0.029388, arr_hhmm at 0.0307, and arr_delay_minutes and air_time_minutes at 0.032981, while aircraft attributes are null at 0.160426 and aircraft_manufacture_year at 0.176531. The departure_hour_utc column resolves only to the hour, so no finer time grain is claimed, and captured_at is retained as an ingestion dimension rather than treated as the event time. The mapping proposes no quality rules, transformations, derived columns beyond the declared identity, or physical objects.",
+  "purpose": "This mapping declares how silver.silver_flights enters the gold unified event star as the flight_legs fact category: the departure-hour time column and its hour grain, the transaction grain with a derived flight-leg identity, and every silver column classified as a time, measure, or dimension field. The gold modeling engine consumes the rendered mapping contract deterministically; nothing in this proposal is executed or materialized here.",
+  "source_table": "silver.silver_flights",
+  "time_column": "departure_hour_utc",
+  "time_grain": "hour",
+  "usage": "The proposal is rendered into an ODCS gold_flight_legs_mapping contract draft, which the frozen mapping-contract schema validates; a validator and datacontract lint then gate it before human review and approval. Only the approved contract is handed to the modeling engine as the declaration from which the gold models are generated."
+}

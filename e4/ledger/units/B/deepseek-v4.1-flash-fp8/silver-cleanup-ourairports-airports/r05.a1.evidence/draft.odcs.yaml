@@ -1,0 +1,216 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T14:02:15.655000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_airports
+name: Silver ourairports airports
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver airport reference table cleaned from bronze ourairports_airports (9057 rows),
+    carrying one row per airport, heliport, seaplane base or balloon port with location, region
+    and code attributes. It feeds airport dimension joins and the departure/arrival lookups
+    used by flight, route and traffic analysis.
+  usage: Join on id, the declared grain and primary key; ident, iata_code, icao_code and gps_code
+    are alternate lookup codes rather than keys. Eight columns are nullable (elevation_ft,
+    municipality, icao_code, gps_code, local_code, home_link, wikipedia_link, keywords), so
+    their NULLs are meaningful absences and aggregate counts over them should exclude nulls
+    deliberately; keywords is free text and must not be parsed as a list without an explicit
+    split.
+  limitations: 'No deduplication was applied: bronze reports duplicate_row_rate 0.0 across
+    9057 rows, so exact duplicates are assumed absent rather than removed. The three capture
+    columns _airbyte_raw_id, _airbyte_extracted_at and _airbyte_meta were dropped as pipeline
+    metadata. Sparse attributes are kept as landed, with null_rate 0.636635 on local_code,
+    0.749034 on home_link and 0.679585 on keywords. scheduled_service remains text (yes/no)
+    rather than boolean, keywords free text was not split, and no value was imputed for elevation_ft
+    (0.036988), municipality (0.039748), icao_code (0.136579), gps_code (0.053881) or wikipedia_link
+    (0.130838).'
+schema:
+- name: silver_ourairports_airports
+  physicalName: silver_ourairports_airports
+  logicalType: object
+  physicalType: table
+  description: Silver airport reference table cleaned from bronze ourairports_airports (9057
+    rows), carrying one row per airport, heliport, seaplane base or balloon port with location,
+    region and code attributes. It feeds airport dimension joins and the departure/arrival
+    lookups used by flight, route and traffic analysis.
+  properties:
+  - name: id
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Landed as VARCHAR with null_rate 0.0 and distinct_count 9057 equal to row_count
+      9057; all ten samples are integral digit strings ('10309', '10366', '111'), so the column
+      is cast to INTEGER as the airport identifier.
+  - name: ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 with distinct_count 9057 equal to row_count 9057; samples such
+      as '03N', '0CO2' and '19AK' mix digits and letters, so the source ident stays text.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count 5 with distinct_values heliport, large_airport, medium_airport,
+      seaplane_base and small_airport, and null_rate 0.0, so it is kept as a small text code.
+  - name: name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 with distinct_count 9006 of 9057 rows; samples such as 'A Coruña
+      Airport' and 'Aalborg Airport' carry accented characters, so the name is kept as text.
+  - name: latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: null_rate 0.0, distinct_count 9047, and min -79.777778 to max 82.517263 fall
+      inside valid latitude bounds, so the landed DECIMAL(38,9) is preserved.
+  - name: longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: null_rate 0.0, distinct_count 9050, and min -179.876999 to max 179.9757 fall
+      inside valid longitude bounds, so the landed DECIMAL(38,9) is preserved.
+  - name: elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: null_rate 0.036988 (335 nulls) and every sample is integral (-1266.0, -210.0,
+      -70.0) across a min -1266.0 to max 14472.0 range, so DECIMAL(38,9) is cast to INTEGER
+      with nulls retained.
+  - name: continent
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count 7 with distinct_values AF, AN, AS, EU, NA, OC and SA, and
+      null_rate 0.0, so it is kept as a two-letter text code.
+  - name: iso_country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 with distinct_count 239; two-letter samples AD, AE, AF match
+      the ISO country shape and are kept as text.
+  - name: iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 with distinct_count 2169; samples AD-08, AE-AZ and AF-BAL follow
+      the country-subdivision shape and are kept as text.
+  - name: municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.039748 (360 nulls) with distinct_count 8049; city names such
+      as 'Aachen' and 'Aalborg' are kept as text and the nulls are retained, not imputed.
+  - name: scheduled_service
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count 2 with distinct_values no and yes, and null_rate 0.0; it stays
+      text rather than being translated to boolean because the landed values are words, not
+      boolean literals.
+  - name: icao_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.136579 (1237 nulls) with distinct_count 7820; four-letter samples
+      AGAF, AGAR and AGAT are kept as text with nulls retained.
+  - name: iata_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 with distinct_count 9057; three-letter uppercase samples AAA,
+      AAB and AAC are kept as text, and the code is not used as the grain because it is a
+      business lookup code.
+  - name: gps_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.053881 (488 nulls) with distinct_count 8569; samples '03N', '0CO2'
+      and '0S9' mix digits and letters, so the column stays text with nulls retained.
+  - name: local_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.636635 (5766 nulls) makes this a sparsely populated column; distinct_count
+      3193 with samples such as '00C' and '0AA1' keeps it as text with nulls retained.
+  - name: home_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.749034 (6784 nulls) means most rows carry no value; distinct_count
+      2272 and URL samples such as 'http://GillespieField.com/' keep it as text with nulls
+      retained.
+  - name: wikipedia_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.130838 (1185 nulls) with distinct_count 7870; URL samples such
+      as 'http://de.wikipedia.org/wiki/Albertus_Airport' keep it as text with nulls retained.
+  - name: keywords
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.679585 (6155 nulls) makes this a sparsely populated column, and
+      distinct_count 2883 with comma-separated samples such as '1XA2, Naval Air Station Chase
+      Field, Beeville Municipal Airport' keeps it as a single free-text field rather than
+      a parsed list.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT id
+        FROM silver.silver_ourairports_airports
+        GROUP BY id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:113a01272f19c485ada9b62583be7449fbfd55b60fb304b18139a17614cf0ec2
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: no-exact-duplicates-detected
+- property: decisionGrain
+  value: airport-id
+- property: decisionDroppedCaptureColumns
+  value: excluded-capture-artifacts
+- property: decisionIdCast
+  value: cast-to-integer
+- property: decisionElevationCast
+  value: cast-decimal-to-integer-nulls-retained
+- property: decisionScheduledService
+  value: retained-as-text
+- property: decisionSparseColumns
+  value: retained-nullable
+- property: decisionKeywordsFormat
+  value: kept-as-free-text

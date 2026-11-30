@@ -1,0 +1,170 @@
+{
+  "columns": [
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "All 10 sampled values are 6-digit integers (489434–489443) with 2,330 distinct values and 0 nulls; cast from VARCHAR to INTEGER.",
+      "required": true,
+      "source_column": "invoice",
+      "target_name": "invoice"
+    },
+    {
+      "action": "rename",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Samples mix pure digits ('10002') with letter-suffixed codes ('10002R', '10123C', '10123G'), so the column stays VARCHAR; renamed to snake_case; 0 nulls, 3,141 distinct values.",
+      "required": true,
+      "source_column": "stockcode",
+      "target_name": "stock_code"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "228 of 45,228 rows (null_rate 0.005041) carry no description; samples show leading whitespace in product names (e.g., ' 3 STRIPEY MICE FELTCRAFT'); retained as nullable text.",
+      "required": false,
+      "source_column": "description",
+      "target_name": "description"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "All 10 samples are whole numbers (min −1395.0, max 5184.0, 233 distinct values, 0 nulls); cast from DECIMAL(38,9) to INTEGER.",
+      "required": true,
+      "source_column": "quantity",
+      "target_name": "quantity"
+    },
+    {
+      "action": "rename_and_cast",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "All 10 samples are ISO-8601 datetime strings (e.g., '2009-12-01 07:45:00'); cast from VARCHAR to TIMESTAMP and renamed to snake_case; 0 nulls, 2,004 distinct values.",
+      "required": true,
+      "source_column": "invoicedate",
+      "target_name": "invoice_date"
+    },
+    {
+      "action": "cast",
+      "logical_type": "number",
+      "null_handling": "not_applicable",
+      "physical_type": "DECIMAL(10,2)",
+      "rationale": "Samples show at most two decimal places (0.04, 0.06 … 1998.49 max) with 295 distinct values and 0 nulls; DECIMAL(38,9) narrowed to DECIMAL(10,2).",
+      "required": true,
+      "source_column": "price",
+      "target_name": "price"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "13,468 of 45,228 rows (null_rate 0.29778) have no customer; all 10 samples are whole numbers (12346.0–12437.0, 1,045 distinct), justifying DECIMAL(38,9)-to-INTEGER cast; retained as nullable.",
+      "required": false,
+      "source_column": "customer_id",
+      "target_name": "customer_id"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "24 distinct country names, 0 nulls, 45,228 rows; kept as VARCHAR with no changes.",
+      "required": true,
+      "source_column": "country",
+      "target_name": "country"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Airbyte capture artifact (is_airbyte_metadata: true, 45,228 distinct UUIDs); dropped.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Airbyte capture artifact (is_airbyte_metadata: true, only 2 distinct extraction timestamps); dropped.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Airbyte capture artifact (is_airbyte_metadata: true, single distinct value '{}'); dropped.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "45,228 bronze rows carry a 0.011188 exact-duplicate rate (≈506 repeated rows); the proposal keeps the first occurrence of each fully-identical duplicate set.",
+      "value": "keep-first-occurrence"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "2,330 distinct invoices across 45,228 rows average ≈19 line items per invoice; invoice and stock_code together (2,330 × 3,141 possible combinations) plausibly identify one retail line item.",
+      "value": "invoice-plus-stock-code"
+    },
+    {
+      "key": "decisionNullCustomerId",
+      "rationale": "customer_id is null on 13,468 of 45,228 rows (0.29778), indicating walk-in or unattributed transactions; the column is retained as nullable INTEGER rather than dropping or imputing rows.",
+      "value": "retained-nullable"
+    },
+    {
+      "key": "decisionAirbyteMetadata",
+      "rationale": "_airbyte_raw_id, _airbyte_extracted_at, and _airbyte_meta are all flagged is_airbyte_metadata: true and carry no business meaning; all three are dropped.",
+      "value": "excluded-as-capture-artifacts"
+    },
+    {
+      "key": "decisionInvoicedateCast",
+      "rationale": "All 10 sampled invoicedate values are ISO-8601 strings (e.g., '2009-12-01 07:45:00'); the VARCHAR-to-TIMESTAMP cast is safe on the evidence.",
+      "value": "varchar-cast-to-timestamp"
+    },
+    {
+      "key": "decisionNumericCasts",
+      "rationale": "invoice (2,330 distinct, 0 nulls), quantity (min −1395.0 / max 5184.0), and customer_id (min 12346.0 / max 18287.0) all show whole-number samples only; DECIMAL(38,9) or VARCHAR sources are cast to INTEGER. Price is narrowed to DECIMAL(10,2) because samples show at most two decimal places.",
+      "value": "integral-samples-justify-integer"
+    },
+    {
+      "key": "decisionStockcodeKeptAsText",
+      "rationale": "stockcode samples include both pure-digit codes ('10002') and letter-suffixed codes ('10002R', '10123C', '10123G'); a numeric cast would lose the suffix, so the column stays VARCHAR.",
+      "value": "mixed-alphanumeric-retained"
+    }
+  ],
+  "dedupe_keys": [
+    "invoice",
+    "stock_code",
+    "description",
+    "quantity",
+    "invoice_date",
+    "price",
+    "customer_id",
+    "country"
+  ],
+  "dedupe_strategy": "exact_duplicates",
+  "grain_keys": [
+    "invoice",
+    "stock_code"
+  ],
+  "limitations": "Three Airbyte metadata columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta) were dropped. Approximately 506 exact-duplicate rows (duplicate_row_rate 0.011188 on 45,228 rows) were removed by keeping the first occurrence. customer_id is null on 0.29778 of rows and description is null on 0.005041 of rows; both are retained as nullable with no imputation. quantity includes negative values (min −1395.0) representing returns or cancellations that the profiler did not flag separately.",
+  "purpose": "Silver line-item table for the Online Retail II dataset: one row per invoice line (invoice × stock_code), cleaned of Airbyte capture metadata and exact duplicates. Feeds downstream reporting on sales volume, revenue by product and country, and customer purchase patterns.",
+  "target_table": "silver_online_retail_ii",
+  "usage": "Read as one row per line item; aggregate on invoice for invoice-level totals and on stock_code for product-level analysis. Rows with NULL customer_id (≈30 % of the table) represent walk-in or unattributed transactions—filter or group them explicitly rather than assuming a customer exists. Negative quantity values denote returns or cancellations and should be netted against positive quantities in revenue calculations."
+}

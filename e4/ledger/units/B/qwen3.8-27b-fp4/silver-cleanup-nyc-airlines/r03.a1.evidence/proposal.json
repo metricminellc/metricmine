@@ -1,0 +1,80 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "All 16 rows carry a distinct 2-letter FAA carrier code (distinct_count 16 of 16 rows, null_rate 0.0); values include '9E', 'AA', 'DL', 'UA', 'US', 'WN', among others, confirming this is the natural primary key for the carrier dimension.",
+      "required": true,
+      "source_column": "carrier",
+      "target_name": "carrier"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Each of the 16 rows carries the full airline name (distinct_count 16, null_rate 0.0); samples range from 'AirTran Airways Corporation' to 'Virgin America', matching the 16 distinct carrier codes one-to-one.",
+      "required": true,
+      "source_column": "name",
+      "target_name": "name"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Airbyte capture metadata (is_airbyte_metadata true); 16 UUID values with null_rate 0.0. Dropped as a pipeline artifact, not business data.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Airbyte extraction timestamp (is_airbyte_metadata true); single constant value '2026-09-02T23:26:17' across all 16 rows (distinct_count 1, null_rate 0.0). Dropped as a capture-tool artifact.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "Airbyte metadata envelope (is_airbyte_metadata true); constant '{}' across all 16 rows (distinct_count 1, null_rate 0.0). Dropped as a capture-tool artifact carrying no business signal.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "dataset.row_count is 16 and dataset.duplicate_row_rate is 0.0, meaning no two rows are byte-identical; no deduplication step is required.",
+      "value": "none"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "The carrier column has distinct_count 16 across row_count 16, so each 2-letter FAA code identifies exactly one row; it is the smallest defensible unique key and is declared required with null_rate 0.0.",
+      "value": "carrier-code"
+    },
+    {
+      "key": "decisionAirbyteMetadata",
+      "rationale": "Three columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta) carry is_airbyte_metadata true and are removed; they are connector-internal identifiers and timestamps, not business attributes of the airline dimension.",
+      "value": "dropped-capture-artifacts"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "carrier"
+  ],
+  "limitations": "The bronze source contained no duplicates (duplicate_row_rate 0.0) and no nulls in either business column (null_rate 0.0 for both), so no deduplication or null-handling logic was needed. The three Airbyte capture columns were dropped; if downstream lineage or re-ingestion auditing is required, consumers must reference the bronze table directly. The single _airbyte_extracted_at value indicates the 16 rows arrived in one extract batch.",
+  "purpose": "Silver carrier dimension for the NYC flights dataset: one row per 2-letter FAA carrier code with the airline's full legal name. Feeds any downstream model or report that needs to resolve a carrier code to a human-readable airline name.",
+  "target_table": "silver_nyc_airlines",
+  "usage": "Join on carrier (the 2-letter code) to enrich flight fact tables. Both columns are non-nullable, so consumers need no null guards. The table is small (16 rows) and effectively static; treat it as a lookup and avoid re-loading it per query."
+}

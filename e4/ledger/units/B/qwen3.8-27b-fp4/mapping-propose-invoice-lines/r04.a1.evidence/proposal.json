@@ -1,0 +1,98 @@
+{
+  "aggregations": [],
+  "category_description": "One row represents a single line on an invoice: a specific product (stock_code, product_description) supplied in a given quantity at a unit_price to a customer in a country, timestamped by the invoice issue time, and optionally flagged as a cancellation.",
+  "category_name": "invoice_lines",
+  "degenerate_identifiers": [
+    {
+      "name": "line_identity",
+      "of": [
+        "invoice_id",
+        "stock_code"
+      ],
+      "source": "derived"
+    }
+  ],
+  "entity_group": "invoice_lines",
+  "fields": [
+    {
+      "description": "Sequential invoice identifier (samples 489434–489443, 2330 distinct values, null_rate 0.0) that groups all lines belonging to the same invoice.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "invoice_id",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Boolean flag (distinct values true and false, null_rate 0.0) indicating whether the line records a cancellation or return rather than a sale.",
+      "logical_type": "boolean",
+      "mapping_role": "dimension",
+      "name": "is_cancellation",
+      "physical_type": "BOOLEAN",
+      "required": true
+    },
+    {
+      "description": "Product stock code (samples 10002, 10080, 10123C; 3141 distinct values, null_rate 0.0) identifying the specific item on the invoice line.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "stock_code",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Human-readable product name (e.g. '11 PC CERAMIC TEA SET POLKADOT'); nullable with 228 nulls (null_rate 0.005098) for lines where no description was recorded.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "product_description",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Signed unit quantity per line (range −1395 to 5184, 233 distinct values, null_rate 0.0); negative values represent returns or cancellations.",
+      "logical_type": "integer",
+      "mapping_role": "measure",
+      "name": "quantity",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Timestamp of when the invoice was issued (range 2009-12-01T07:45:00 to 2009-12-23T16:58:00, 2004 distinct values, null_rate 0.0); samples resolve to the minute.",
+      "logical_type": "date",
+      "mapping_role": "time",
+      "name": "invoiced_at",
+      "physical_type": "TIMESTAMP",
+      "required": true
+    },
+    {
+      "description": "Per-unit price in currency units (range 0.0 to 1998.49, 295 distinct values, null_rate 0.0) at which the line was sold or credited.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "unit_price",
+      "physical_type": "DECIMAL(10,2)",
+      "required": true
+    },
+    {
+      "description": "Numeric customer identifier (range 12346–18287, 1045 distinct values); nullable with 13446 nulls (null_rate 0.300664) for lines without an assigned customer.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "customer_id",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Customer country of residence (24 distinct values, e.g. Australia, France, Germany, null_rate 0.0).",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "country",
+      "physical_type": "VARCHAR",
+      "required": true
+    }
+  ],
+  "grain_rationale": "The table holds 44721 rows with duplicate_row_rate 0.0, so no exact duplicate rows exist and one source row is one invoice line. With 2330 distinct invoice_ids and 3141 distinct stock_codes, the average invoice carries roughly nineteen lines, confirming a line-item grain rather than an invoice-level or event-level rollup. The derived identity (invoice_id, stock_code) uniquely identifies each line within a single invoice; the zero duplicate rate means the identity tuple fully absorbs the rows with no residual duplication to aggregate away.",
+  "grain_type": "transaction",
+  "limitations": "The mapping does not filter or exclude cancellation lines (is_cancellation = true) or rows with null customer_id; consumers decide whether to restrict to sales-only or customer-scoped views. The identity tuple (invoice_id, stock_code) assumes a product appears at most once per invoice; if the source ever allows duplicate stock codes on a single invoice, the identity would need a further discriminator not present in the profiled columns. No transformations, derived columns, or quality rules are proposed here by design.",
+  "purpose": "This mapping declares how silver.silver_invoice_lines enters the gold unified event star as the invoice_lines fact category, naming its time column, grain identity, and every field with its role so the deterministic modeling engine can emit the gold fact table and associated dimension joins without further manual modeling decisions.",
+  "source_table": "silver.silver_invoice_lines",
+  "time_column": "invoiced_at",
+  "time_grain": "minute",
+  "usage": "The mapping contract is rendered by the harness into an ODCS mapping contract draft, validated against the frozen mapping-contract schema, linted by datacontract lint, and gated for human review before the modeling engine consumes it; the engine emits the gold models and no SQL authored here is executed."
+}

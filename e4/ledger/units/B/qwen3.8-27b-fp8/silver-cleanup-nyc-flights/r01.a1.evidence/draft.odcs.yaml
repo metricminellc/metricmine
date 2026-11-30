@@ -1,0 +1,225 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T05:04:40.769000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_flights
+name: Silver nyc flights
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver (clean) layer for NYC flights data covering departures from EWR, JFK, and
+    LGA in the first half of 2013. It provides one row per scheduled-or-actual flight with
+    normalized integer types, a proper timestamp for the departure hour, and no pipeline metadata.
+    It feeds downstream analytics, on-time-performance reporting, and route-level aggregation.
+  usage: Read the table at grain carrier + flight + year + month + day + origin. Columns dep_time,
+    dep_delay, arr_time, arr_delay, and air_time are nullable; filter or coalesce them explicitly
+    when a flight was cancelled or the value was not recorded. tailnum is nullable at roughly
+    0.9% and should be handled the same way. time_hour is a TIMESTAMP in UTC. All times in
+    dep_time, sched_dep_time, arr_time, and sched_arr_time use HHMM integer notation (e.g.
+    1300 = 13:00).
+  limitations: The extract covers only January–June 2013 (year distinct_count 1, month max
+    6). Three Airbyte metadata columns were dropped. Six operational columns (dep_time, dep_delay,
+    arr_time, arr_delay, air_time, tailnum) carry nulls at rates between 0.9% and 3.3%, reflecting
+    cancelled or unrecorded flights; these nulls are preserved, not imputed. The distance
+    and air_time fields are in minutes and miles respectively, as reported by the source;
+    no unit conversion is applied. No data-quality checks beyond type casting and deduplication
+    (unnecessary at 0.0 duplicate rate) are enforced at this layer.
+schema:
+- name: silver_nyc_flights
+  physicalName: silver_nyc_flights
+  logicalType: object
+  physicalType: table
+  description: Silver (clean) layer for NYC flights data covering departures from EWR, JFK,
+    and LGA in the first half of 2013. It provides one row per scheduled-or-actual flight
+    with normalized integer types, a proper timestamp for the departure hour, and no pipeline
+    metadata. It feeds downstream analytics, on-time-performance reporting, and route-level
+    aggregation.
+  properties:
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 3
+    description: Single distinct value 2013.0 with null_rate 0.0 across 166,158 rows; all
+      samples are integral, so DECIMAL(38,9) is cast to INTEGER.
+  - name: month
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 4
+    description: Six distinct integral values (1.0 through 6.0), null_rate 0.0; DECIMAL(38,9)
+      cast to INTEGER because every distinct value is a whole number.
+  - name: day
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 5
+    description: 31 distinct values ranging from 1.0 to 31.0, null_rate 0.0; all samples are
+      integral, supporting a safe cast from DECIMAL(38,9) to INTEGER.
+  - name: dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 1,291 distinct values from 1.0 to 2400.0 (HHMM minute-notation times), null_count
+      4,883 (null_rate 0.029388); all samples are integral, so DECIMAL(38,9) is cast to INTEGER
+      and nulls are retained for cancelled flights.
+  - name: sched_dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: 969 distinct values from 500.0 to 2359.0 (scheduled departure in HHMM), null_rate
+      0.0; all samples are integral, supporting the DECIMAL(38,9)-to-INTEGER cast.
+  - name: dep_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 469 distinct values from -33.0 to 1,301.0 (minutes), null_count 4,883 (null_rate
+      0.029388); all samples are integral, so the column is cast to INTEGER and nulls are
+      retained where departure time is unknown.
+  - name: arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 1,392 distinct values from 1.0 to 2400.0 (HHMM arrival times), null_count
+      5,101 (null_rate 0.0307); all samples are integral, cast to INTEGER, and nulls retained
+      for flights that did not arrive.
+  - name: sched_arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: 1,134 distinct values from 1.0 to 2359.0 (scheduled arrival in HHMM), null_rate
+      0.0; all samples are integral, supporting the DECIMAL(38,9)-to-INTEGER cast.
+  - name: arr_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 526 distinct values from -86.0 to 1,272.0 (minutes), null_count 5,480 (null_rate
+      0.032981); all samples are integral, cast to INTEGER, and nulls retained where arrival
+      time is missing.
+  - name: carrier
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: 16 distinct two-letter airline codes (e.g. '9E', 'AA', 'DL'), null_rate 0.0;
+      already VARCHAR and kept as-is.
+  - name: flight
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: 2,994 distinct values from 1.0 to 8,500.0 (flight numbers), null_rate 0.0;
+      all samples are integral, so DECIMAL(38,9) is cast to INTEGER.
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 3,825 distinct aircraft tail numbers (e.g. 'N10156', 'D942DN'), null_count
+      1,521 (null_rate 0.009154); already VARCHAR, and nulls are retained for the small share
+      of flights with unreported tail numbers.
+  - name: origin
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 6
+    description: 3 distinct IATA airport codes ('EWR', 'JFK', 'LGA'), null_rate 0.0; already
+      VARCHAR and kept as-is.
+  - name: dest
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 100 distinct IATA destination codes (e.g. 'ATL', 'AUS', 'BNA'), null_rate
+      0.0; already VARCHAR and kept as-is.
+  - name: air_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 484 distinct values from 20.0 to 695.0 (minutes airborne), null_count 5,480
+      (null_rate 0.032981); all samples are integral, cast to INTEGER, and nulls retained
+      for flights without recorded air time.
+  - name: distance
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: 203 distinct values from 80.0 to 4,983.0 (miles), null_rate 0.0; all samples
+      are integral, so DECIMAL(38,9) is cast to INTEGER.
+  - name: hour
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: 19 distinct values from 5.0 to 23.0 (departure hour), null_rate 0.0; all
+      samples are integral, supporting the DECIMAL(38,9)-to-INTEGER cast.
+  - name: minute
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: 60 distinct values from 0.0 to 59.0 (departure minute), null_rate 0.0; all
+      samples are integral, supporting the DECIMAL(38,9)-to-INTEGER cast.
+  - name: time_hour
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: 3,439 distinct ISO-8601 UTC strings (e.g. '2013-01-01T10:00:00Z'), null_rate
+      0.0; every sample matches a consistent timestamp format, justifying a VARCHAR-to-TIMESTAMP
+      cast.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (carrier, flight, year, month, day, origin)
+      combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT carrier, flight, year, month, day, origin
+        FROM silver.silver_nyc_flights
+        GROUP BY carrier, flight, year, month, day, origin
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:49b479ac0612017571579cc02b0b7e592474551a14d3adff6e06c01139bdadce
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionDeduplication
+  value: no-duplicates-detected
+- property: decisionGrain
+  value: carrier-flight-date-origin
+- property: decisionAirbyteMetadataDropped
+  value: three-capture-columns-removed
+- property: decisionTypeCasts
+  value: decimal-to-integer-for-whole-numbers
+- property: decisionTimeHourCast
+  value: varchar-to-timestamp
+- property: decisionNullableOperationalColumns
+  value: retained-nullable
+- property: decisionFixedYearAndMonth
+  value: single-year-partial-months

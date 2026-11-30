@@ -1,0 +1,200 @@
+# Draft proposed by gold-mapping-proposer v0.1.0 at 2026-11-29T11:11:42.803000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: gold_airport_weather_observations_mapping
+name: Gold mapping, airport_weather_observations category
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: This mapping contract declares how silver.silver_airport_weather enters the gold
+    unified event star as the airport_weather_observations fact category. The deterministic
+    modeling engine consumes this contract to emit the gold fact table, the associated dimension
+    references, and the identity key; no manual SQL or table definition is authored from this
+    proposal.
+  usage: The mapping contract is rendered into an ODCS draft, validated against the frozen
+    mapping-contract schema, linted by datacontract, and gated by a human reviewer before
+    approval. Once approved, the modeling engine uses it to generate the gold models; the
+    contract is never executed as SQL and is re-validated on every profile change.
+  limitations: 'This mapping does not filter or exclude any rows: wind_gust_mph is null in
+    74.55% of rows (gusts absent), wind_dir_degrees is null in 1.68%, wind_speed_mph in 0.015%,
+    and pressure_mb in 11.5%; consumers decide whether those nulls are treated as zero, excluded,
+    or flagged. The mapping also does not reconcile the near-match between the 3 × 4341 Cartesian
+    product (13023) and the actual 13014 rows (a handful of missing airport-hour combinations),
+    and it does not transform or re-derive any column: all 18 profiled columns pass through
+    with their original names and physical types.'
+schema:
+- name: airport_weather_observations
+  logicalType: object
+  physicalType: mapping
+  description: One row represents a single hourly weather observation recorded at one of three
+    New York-area airports (JFK, LGA, EWR) during the first half of 2013, capturing temperature,
+    dew point, humidity, wind, precipitation, pressure, and visibility for that hour.
+  entityGroup: airport_weather_observations
+  sourceTable: silver.silver_airport_weather
+  timeColumn: observed_hour_utc
+  timeGrain: hour
+  grain:
+    type: transaction
+    degenerateIdentifiers:
+    - source: derived
+      name: observation_identity
+      derivation: canonical-key-v2
+      of:
+      - airport_code
+      - observed_hour_utc
+  properties:
+  - name: airport_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: IATA airport code identifying the observation site; 3 distinct values (EWR,
+      JFK, LGA) with zero nulls, and it forms one half of the observation identity.
+  - name: observed_hour_utc
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: time
+    description: 'UTC timestamp of the weather observation at hour resolution (samples: 2013-01-01T06:00:00
+      through 2013-07-01T03:00:00); 4341 distinct values across 13014 rows with zero nulls,
+      and it forms the other half of the observation identity.'
+  - name: observed_date_local
+    logicalType: date
+    physicalType: DATE
+    required: true
+    mappingRole: dimension
+    description: 'Local-calendar date of the observation (samples: 2013-01-01 through 2013-06-30);
+      181 distinct values, zero nulls, derived from the local timezone of the airport.'
+  - name: observed_hour_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Hour-of-day label in the airport's local timezone (0-23, 24 distinct values,
+      zero nulls); labels the time of day rather than measuring a quantity.
+  - name: temp_f
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    mappingRole: measure
+    description: Air temperature in Fahrenheit (range 10.94-93.92, 130 distinct values, zero
+      nulls); a continuous reading compared and averaged across observations.
+  - name: dewpoint_f
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    mappingRole: measure
+    description: Dew point in Fahrenheit (range -9.94 to 73.94, 119 distinct values, zero
+      nulls); a continuous meteorological reading.
+  - name: humidity_pct
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    mappingRole: measure
+    description: Relative humidity in percent (range 12.74-100.0, 2178 distinct values, zero
+      nulls); a continuous reading compared across rows.
+  - name: wind_dir_degrees
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Wind direction in degrees (0-360, 37 distinct values); nullable at a 1.68%
+      null rate (219 of 13014 rows), labels the wind orientation rather than measuring a magnitude.
+  - name: wind_speed_mph
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    mappingRole: measure
+    description: Sustained wind speed in miles per hour (0.0-1048.36, 36 distinct values);
+      nearly non-null with a 0.015% null rate (2 rows), a continuous reading compared across
+      observations.
+  - name: wind_gust_mph
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    mappingRole: measure
+    description: Wind gust speed in miles per hour (16.11-62.14, 35 distinct values); nullable
+      at a 74.55% null rate (9702 rows) because gusts are recorded only when they exceed the
+      sustained speed.
+  - name: precip_inches
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    mappingRole: measure
+    description: Precipitation in inches (0.0-1.0, 50 distinct values, zero nulls); zero when
+      no rain, otherwise a small positive quantity added or compared.
+  - name: pressure_mb
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    mappingRole: measure
+    description: Barometric pressure in millibars (983.8-1038.4, 430 distinct values); nullable
+      at an 11.5% null rate (1496 rows), a continuous reading compared across observations.
+  - name: visibility_miles
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    mappingRole: measure
+    description: Visibility in miles (0.0-10.0, 20 distinct discrete values, zero nulls);
+      a continuous reading bounded above at 10 miles (the reporting ceiling).
+  - name: airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: 'Full airport name (3 distinct: John F. Kennedy International Airport, LaGuardia
+      Airport, Newark Liberty International Airport); zero nulls, a descriptive label for
+      the site.'
+  - name: airport_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: 'Municipality hosting the airport (2 distinct: New York, Newark); zero nulls,
+      a geographic label.'
+  - name: airport_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: 'Airport field elevation in feet (3 distinct: 13, 18, 21); zero nulls, a
+      static property that labels the airport rather than measuring a per-observation quantity.'
+  - name: airport_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: 'Length of the longest runway in feet (3 distinct: 7002, 11000, 14511); zero
+      nulls, a static infrastructure property that labels the airport.'
+  - name: captured_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: dimension
+    description: Batch-ingest timestamp (3 distinct values spanning 2026-09-02T23:26:11 to
+      23:26:13); zero nulls, marks when the pipeline loaded the row rather than when the observation
+      was taken.
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: gold
+customProperties:
+- property: proposedBy
+  value: gold-mapping-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:70cb304edcaa97a18aa7411d2ed8b68a860627c53342343a78b87fa306345567
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: propose

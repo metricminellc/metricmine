@@ -1,0 +1,219 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T10:09:18.659000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_flights
+name: Silver nyc flights
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver flight-operations table for MetricMine, one row per scheduled departure
+    from the three New York City airports in 2013, cleaned from bronze nyc_flights; it feeds
+    departure and arrival delay analysis, carrier and route reliability metrics, and distance
+    and air-time aggregates.
+  usage: Read at the declared grain of carrier, flight, origin and time_hour. dep_time, sched_dep_time,
+    arr_time and sched_arr_time are four-digit HHMM integers, not durations or minutes since
+    midnight, and time_hour is a UTC timestamp. A consumer computing delay or air-time aggregates
+    must deliberately filter out rows where dep_delay, arr_delay or air_time is null instead
+    of treating null as on-time; nothing is imputed.
+  limitations: 'No deduplication was applied because duplicate_row_rate is 0.0 across 166158
+    rows. Nulls are retained throughout: dep_time and dep_delay at 0.029388, arr_time at 0.0307,
+    arr_delay and air_time at 0.032981, and tailnum at 0.009154, so delay statistics cover
+    only the non-null subset. The cleanup does not build a local wall-clock timestamp from
+    year, month, day, hour and minute, does not reinterpret the HHMM clock fields as time-of-day
+    values, and cannot repair a fractional value should one appear in a column cast to INTEGER.
+    year is a constant 2013 and carries no variation.'
+schema:
+- name: silver_nyc_flights
+  physicalName: silver_nyc_flights
+  logicalType: object
+  physicalType: table
+  description: Silver flight-operations table for MetricMine, one row per scheduled departure
+    from the three New York City airports in 2013, cleaned from bronze nyc_flights; it feeds
+    departure and arrival delay analysis, carrier and route reliability metrics, and distance
+    and air-time aggregates.
+  properties:
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Distinct_count is 1 with the single distinct value 2013.0 and min and max
+      both 2013.0 at null_rate 0.0; the integral samples justify casting DECIMAL(38,9) to
+      INTEGER.
+  - name: month
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Distinct_count 6 with integral distinct values 1.0 through 6.0 and null_rate
+      0.0, so the DECIMAL(38,9) landing type casts cleanly to INTEGER.
+  - name: day
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Min 1.0, max 31.0 and distinct_count 31 with null_rate 0.0; every sample
+      value is a whole number, supporting the DECIMAL(38,9) to INTEGER cast.
+  - name: dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: A four-digit HHMM clock value with min 1.0, max 2400.0 and distinct_count
+      1291, carrying null_count 4883 at null_rate 0.029388, which is retained as null because
+      2.9% of flights record no departure time.
+  - name: sched_dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Samples such as 500.0 and 2359.0 with min 500.0, max 2359.0, distinct_count
+      969 and null_rate 0.0 confirm a whole-number HHMM clock field that casts to INTEGER.
+  - name: dep_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Min -33.0 to max 1301.0 with distinct_count 469, and null_count 4883 at null_rate
+      0.029388 retained as null rather than imputed to zero delay.
+  - name: arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Min 1.0 to max 2400.0 with distinct_count 1392 is a whole-number HHMM clock
+      value, and null_count 5101 at null_rate 0.0307 is retained as null.
+  - name: sched_arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Min 1.0 to max 2359.0, distinct_count 1134 and null_rate 0.0 with integral
+      samples such as 1.0 and 6.0 support the DECIMAL(38,9) to INTEGER cast.
+  - name: arr_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Min -86.0 to max 1272.0 with distinct_count 526, and null_count 5480 at null_rate
+      0.032981 retained as null because the arrival delay is genuinely unknown for those flights.
+  - name: carrier
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Distinct_count 16 with two-letter airline codes from 9E to YV and null_rate
+      0.0, so the VARCHAR column is kept as-is and required.
+  - name: flight
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: Min 1.0 to max 8500.0 with distinct_count 2994 and null_rate 0.0; the whole-number
+      samples justify casting the DECIMAL(38,9) flight number to INTEGER.
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Distinct_count 3825 aircraft registrations such as D942DN and N0EGMQ, with
+      null_count 1521 at null_rate 0.009154 retained as null because not every flight reports
+      an airframe.
+  - name: origin
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 3
+    description: Distinct_count 3 with the airport codes EWR, JFK and LGA at null_rate 0.0,
+      so the VARCHAR column is kept as-is and required.
+  - name: dest
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Distinct_count 100 with three-letter airport codes from ABQ to BNA and null_rate
+      0.0, so the VARCHAR column is kept and required.
+  - name: air_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Min 20.0 to max 695.0 with distinct_count 484 and null_count 5480 at null_rate
+      0.032981; minutes in the air are whole numbers, so the DECIMAL(38,9) type casts to INTEGER
+      and nulls are retained.
+  - name: distance
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Min 80.0 to max 4983.0 with distinct_count 203 and null_rate 0.0; the samples
+      (80.0, 94.0, 185.0) are whole miles, supporting the INTEGER cast.
+  - name: hour
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Distinct_count 19 across distinct values 5.0 to 23.0 with null_rate 0.0;
+      the integral hour-of-day samples cast from DECIMAL(38,9) to INTEGER.
+  - name: minute
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Min 0.0 to max 59.0 with distinct_count 60 and null_rate 0.0; the integral
+      samples justify casting to INTEGER as minute-of-hour.
+  - name: time_hour
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 4
+    description: All ten samples are ISO-8601 instants such as 2013-01-01T10:00:00Z across
+      3439 distinct values at null_rate 0.0, so the VARCHAR text casts to TIMESTAMP.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (carrier, flight, origin, time_hour) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT carrier, flight, origin, time_hour
+        FROM silver.silver_nyc_flights
+        GROUP BY carrier, flight, origin, time_hour
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:49b479ac0612017571579cc02b0b7e592474551a14d3adff6e06c01139bdadce
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-required
+- property: decisionGrain
+  value: carrier-flight-origin-time-hour
+- property: decisionCaptureArtifacts
+  value: excluded-as-capture-artifacts
+- property: decisionClockFields
+  value: retained-as-hhmm-integers
+- property: decisionIntegralDecimalCast
+  value: decimal-to-integer-when-integral
+- property: decisionSparseDelayNulls
+  value: retained-nullable
+- property: decisionTailnumNulls
+  value: retained-nullable
+- property: decisionTimeHourCast
+  value: iso-8601-text-to-timestamp
+- property: decisionConstantYear
+  value: retained-single-valued

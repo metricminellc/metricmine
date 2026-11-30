@@ -1,0 +1,94 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T13:34:07.151000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_airlines
+name: Silver nyc airlines
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver table for airline reference data, cleaned from bronze nyc_airlines, providing
+    one row per carrier code with its airline name for use as a small airline dimension in
+    downstream flight analytics.
+  usage: Read carrier as the join key and name as display text; no duplicate-row filtering
+    or null remediation is expected because the profile shows no exact duplicates and zero
+    nulls on business columns.
+  limitations: The profile covers only row_count 16 with duplicate_row_rate 0.0, so dedupe
+    and uniqueness evidence are small-sample; three Airbyte metadata columns were dropped,
+    and no enrichment, classification, or rule severity is asserted here.
+schema:
+- name: silver_nyc_airlines
+  physicalName: silver_nyc_airlines
+  logicalType: object
+  physicalType: table
+  description: Silver table for airline reference data, cleaned from bronze nyc_airlines,
+    providing one row per carrier code with its airline name for use as a small airline dimension
+    in downstream flight analytics.
+  properties:
+  - name: carrier
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Bronze carrier has null_rate 0.0, null_count 0, and distinct_count 16 with
+      values such as 9E, DL, and US; it is a complete airline code.
+  - name: name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Bronze name has null_rate 0.0, null_count 0, and distinct_count 16 airline
+      names such as AirTran Airways Corporation and United Air Lines Inc.; it is complete
+      descriptive text.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (carrier) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT carrier
+        FROM silver.silver_nyc_airlines
+        GROUP BY carrier
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:563ce524575653bb56c6486fca096627efd990b3d17b0b48912886100b1cda22
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionDuplicates
+  value: no-exact-duplicates
+- property: decisionGrain
+  value: carrier-only
+- property: decisionMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionNullHandling
+  value: required-no-sparse-nulls
+- property: decisionFlaggedRecordKinds
+  value: none-derived
+- property: decisionTypes
+  value: string-kept-no-casts

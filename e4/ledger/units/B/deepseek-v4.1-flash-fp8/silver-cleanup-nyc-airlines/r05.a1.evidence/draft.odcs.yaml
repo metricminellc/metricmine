@@ -1,0 +1,96 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T13:51:56.299000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_airlines
+name: Silver nyc airlines
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'Silver airline reference table: one row per carrier code with the airline''s two-character
+    code and full name, feeding joins onto flight, segment and ticket facts that reference
+    airlines by code.'
+  usage: Read carrier as the canonical airline code and carrier_name as its display label;
+    both are required and non-null, so consumers need no null filtering or code-to-name lookup
+    of their own, and joins on carrier are one-to-one at this grain.
+  limitations: Cleanup covers only the five profiled columns of a 16-row extract, so the airline
+    list is not guaranteed complete. Dedupe was not applied because duplicate_row_rate is
+    0.0 at row_count 16, and the three Airbyte capture columns (all null_rate 0.0) were dropped
+    rather than retained for lineage; if lineage is needed downstream it must be re-sourced
+    from bronze.
+schema:
+- name: silver_nyc_airlines
+  physicalName: silver_nyc_airlines
+  logicalType: object
+  physicalType: table
+  description: 'Silver airline reference table: one row per carrier code with the airline''s
+    two-character code and full name, feeding joins onto flight, segment and ticket facts
+    that reference airlines by code.'
+  properties:
+  - name: carrier
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Two-character airline code with null_rate 0.0 across 16 rows and distinct_count
+      16, so every row carries a distinct non-null carrier code; the landed VARCHAR samples
+      such as "9E", "AA" and "DL" are short codes, so no cast is warranted.
+  - name: carrier_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 with distinct_count 16 matching the 16 distinct carrier codes,
+      and the sample values ("Delta Air Lines Inc.", "Southwest Airlines Co.") show this is
+      the airline's full name, so the ambiguous landed name is renamed to carrier_name and
+      kept as VARCHAR.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (carrier) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT carrier
+        FROM silver.silver_nyc_airlines
+        GROUP BY carrier
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:563ce524575653bb56c6486fca096627efd990b3d17b0b48912886100b1cda22
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-zero-duplicate-rate
+- property: decisionGrain
+  value: one-row-per-carrier-code
+- property: decisionCarrierNameRename
+  value: renamed-to-carrier-name
+- property: decisionMetadataColumnsDropped
+  value: excluded-as-capture-artifacts
+- property: decisionNullHandling
+  value: required-no-imputation

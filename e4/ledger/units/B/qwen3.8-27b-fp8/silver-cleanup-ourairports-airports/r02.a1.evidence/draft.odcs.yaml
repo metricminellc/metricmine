@@ -1,0 +1,218 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T07:01:00.702000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_airports
+name: Silver ourairports airports
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Cleaned, deduplicated reference table of global airport and airfield records sourced
+    from OurAirports, providing standardized identifiers (IATA, ICAO, GPS, local), geographic
+    coordinates, elevation, administrative region, and categorical type. It serves as the
+    canonical airport dimension for spatial analytics, route modelling, and logistics joins.
+  usage: Read one row per airport; the grain is the id column. Join to operational or flight
+    tables on iata_code or icao_code. Filter on type to include or exclude heliports, seaplane
+    bases, and small airports as needed. All nullable columns (elevation_ft, municipality,
+    icao_code, gps_code, local_code, home_link, wikipedia_link, keywords) must be handled
+    with explicit null checks in downstream queries. scheduled_service is a BOOLEAN and can
+    be used directly in WHERE clauses.
+  limitations: Three Airbyte capture-metadata columns were dropped. No exact duplicate rows
+    were present (duplicate_row_rate 0.0), so no deduplication was applied. local_code (63.7
+    % null), keywords (68.0 % null), and home_link (74.9 % null) are sparsely populated and
+    should not be used as join keys. icao_code (13.7 % null) and gps_code (5.4 % null) have
+    moderate gaps typical of small or military airfields. Coordinate precision was narrowed
+    to 6 decimal places (≈11 cm); sub-centimetre use requires re-sourcing from the raw DECIMAL(38,9).
+schema:
+- name: silver_ourairports_airports
+  physicalName: silver_ourairports_airports
+  logicalType: object
+  physicalType: table
+  description: Cleaned, deduplicated reference table of global airport and airfield records
+    sourced from OurAirports, providing standardized identifiers (IATA, ICAO, GPS, local),
+    geographic coordinates, elevation, administrative region, and categorical type. It serves
+    as the canonical airport dimension for spatial analytics, route modelling, and logistics
+    joins.
+  properties:
+  - name: id
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: All 10 sampled values are integral strings ("10309", "10366", "10532", "1058",
+      "10784", "10856", "1088", "10905", "1092", "111") with null_rate 0.0 and 9057 distinct
+      values across 9057 rows, supporting a safe VARCHAR-to-INTEGER cast for the natural primary
+      key.
+  - name: ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 'Alphanumeric airport identifier (samples: "03N", "07FA", "0CO2", "0NM0",
+      "0TE7") with null_rate 0.0 and 9057 distinct values; retained as the human-readable
+      airport code.'
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Airport classification with exactly 5 distinct values (heliport, large_airport,
+      medium_airport, seaplane_base, small_airport), null_rate 0.0; retained as a categorical
+      string.
+  - name: name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Airport display name with 9006 distinct values and null_rate 0.0; retained
+      as the human-readable label.
+  - name: latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(10,6)
+    required: true
+    description: Decimal coordinate with min -79.777778, max 82.517263, null_rate 0.0; all
+      sampled values carry at most 6 decimal places, justifying a narrowing cast from DECIMAL(38,9)
+      to DECIMAL(10,6).
+  - name: longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(10,6)
+    required: true
+    description: Decimal coordinate with min -179.876999, max 179.9757, null_rate 0.0; all
+      sampled values carry at most 6 decimal places, justifying a narrowing cast from DECIMAL(38,9)
+      to DECIMAL(10,6).
+  - name: elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Elevation in feet with min -1266.0, max 14472.0, null_rate 0.036988 (335
+      nulls); all 10 samples are integral (e.g. -1266.0, -210.0, -70.0), supporting a DECIMAL-to-INTEGER
+      cast. Nullable because 3.7 % of rows lack a measured elevation.
+  - name: continent
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Two-letter continent code with 7 distinct values (AF, AN, AS, EU, NA, OC,
+      SA), null_rate 0.0; retained as a categorical string.
+  - name: iso_country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 'ISO 3166-1 alpha-2 country code with 239 distinct values (samples: AD, AE,
+      AF, AG, AI, AL, AM, AO, AQ, AR), null_rate 0.0; retained for geographic joins.'
+  - name: iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 'ISO 3166-2 sub-region code with 2169 distinct values (samples: AD-08, AE-AZ,
+      AF-BAL, AF-BAM), null_rate 0.0; retained for sub-national geographic joins.'
+  - name: municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Nearest municipality name with 8049 distinct values and null_rate 0.039748
+      (360 nulls); retained as nullable since a small share of remote or military airfields
+      lack a named municipality.
+  - name: scheduled_service
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: Binary flag with exactly 2 distinct values ("no", "yes") and null_rate 0.0;
+      cast from VARCHAR to BOOLEAN so consumers can filter without string comparison.
+  - name: icao_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: ICAO 4-letter code with 7820 distinct values and null_rate 0.136579 (1237
+      nulls); many small or closed airfields lack an ICAO designation, so the column is nullable.
+  - name: iata_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: IATA-style 3-character airport code with 9057 distinct values (one per row)
+      and null_rate 0.0; serves as the primary join key to airline and ticketing systems.
+  - name: gps_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: GPS/four-letter identifier with 8569 distinct values and null_rate 0.053881
+      (488 nulls); often overlaps with ident but is missing for a small number of records.
+  - name: local_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Local/national code with 3193 distinct values and null_rate 0.636635 (5766
+      nulls); sparsely populated, present only for airports that have a country-specific designation
+      distinct from ICAO or GPS codes.
+  - name: home_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Airport website URL with 2272 distinct values and null_rate 0.749034 (6784
+      nulls); sparsely populated, available only for airports that maintain a public web presence.
+  - name: wikipedia_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Wikipedia article URL with 7870 distinct values and null_rate 0.130838 (1185
+      nulls); nullable because a subset of small or military airfields lack a dedicated article.
+  - name: keywords
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Free-text keywords and alternate names with 2883 distinct values and null_rate
+      0.679585 (6155 nulls); sparsely populated, used as a search aid for airports with multiple
+      identifiers.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT id
+        FROM silver.silver_ourairports_airports
+        GROUP BY id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:113a01272f19c485ada9b62583be7449fbfd55b60fb304b18139a17614cf0ec2
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-detected
+- property: decisionGrain
+  value: id-unique
+- property: decisionAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionIdCast
+  value: varchar-to-integer
+- property: decisionCoordPrecision
+  value: narrowed-to-10-6
+- property: decisionElevationCast
+  value: decimal-to-integer
+- property: decisionScheduledService
+  value: cast-to-boolean
+- property: decisionSparseColumns
+  value: retained-nullable

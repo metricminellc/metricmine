@@ -1,0 +1,181 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T14:12:57.430000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_messy_orders
+name: Silver messy orders
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: silver_messy_orders holds one deduplicated row per order line from the legacy_pos
+    capture, with bronze capture columns removed and order_ts and unit_price typed for analysis;
+    it feeds order-line reporting and revenue aggregation.
+  usage: Read the table as one row per (order_id, line_no). Consumers must normalise status
+    case before grouping, cast qty and ship_date themselves if they need numbers or dates,
+    and deliberately filter or exclude rows where unit_price is negative rather than assuming
+    all prices are positive.
+  limitations: ship_date (null_rate 0.264, at least four formats plus 'TBD'), qty (mixed text
+    such as '2.0' and 'three'), is_gift ('Y'/'N'/'yes'/'no') and status casing are left unresolved;
+    customer_email (null_rate 0.97) and notes (null_rate 0.61) are sparsely populated and
+    stay null. Note text cut at the 120-character cap was not reconstructed, and deduplication
+    on the order-line keys may remove a conflicting duplicate line rather than merge it.
+schema:
+- name: silver_messy_orders
+  physicalName: silver_messy_orders
+  logicalType: object
+  physicalType: table
+  description: silver_messy_orders holds one deduplicated row per order line from the legacy_pos
+    capture, with bronze capture columns removed and order_ts and unit_price typed for analysis;
+    it feeds order-line reporting and revenue aggregation.
+  properties:
+  - name: order_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Landed as VARCHAR with null_rate 0.0 and 4000 distinct values over 5000 rows,
+      with samples shaped 'ORD-100001' onward; the spaced name 'Order ID' is renamed to order_id
+      and the source values are kept verbatim.
+  - name: line_no
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: Integer column with null_rate 0.0 and distinct_count 7 spanning min 1 to
+      max 7, so the values are already integral; the CamelCase name 'LineNo' is renamed to
+      line_no.
+  - name: sku
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Text product code with null_rate 0.0 and 320 distinct values; samples mix
+      purely numeric codes ('10002'), alphanumeric codes ('84029E', '85123A') and label-like
+      values ('BANK CHARGES', 'DOT'), so the column stays VARCHAR.
+  - name: qty
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 41 distinct values with null_count 10 (null_rate 0.002); samples disagree
+      on type, mixing integers ('1', '24'), a decimal ('2.0'), a negative ('-3') and the word
+      'three', so the column is kept as text rather than cast to a number.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(10,2)
+    required: true
+    description: DECIMAL(38,9) with 212 distinct values, null_rate 0.0 and an observed range
+      of min -5.0 to max 1250.0; every sample carries at most two decimal places (0.42, 2.55,
+      7.5), so the column narrows to DECIMAL(10,2) and the negative minimum is preserved.
+  - name: order_ts
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: 1880 distinct values with null_rate 0.0; all ten samples share the ISO shape
+      'YYYY-MM-DD HH:MM:SS' ('2024-01-05 09:15:00' through '2024-01-09 12:12:00'), so the
+      VARCHAR column is cast to TIMESTAMP.
+  - name: ship_date
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Only 44 distinct values with null_count 1320 (null_rate 0.264); samples disagree
+      on format and meaning ('2024-01-07', '01/07/2024', '07.01.2024', '2024-1-9', 'Jan 9
+      2024', 'TBD'), so the column stays VARCHAR for now.
+  - name: customer_email
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Sparsely populated with 4850 nulls in 5000 rows (null_rate 0.97) across 140
+      distinct values; the sampled addresses are well-formed ('a.customer@example.com'), so
+      the column is retained as VARCHAR and left nullable.
+  - name: notes
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Free text with null_count 3050 (null_rate 0.61) and 2100 distinct values;
+      samples include an empty string, ordinary delivery notes, and one value cut at the 120-character
+      cap, so the column is retained verbatim as opaque VARCHAR.
+  - name: status
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 with distinct_count 5 over 'CANCELLED', 'Shipped', 'cancelled',
+      'pending' and 'shipped'; the values are retained exactly as landed, so consumers must
+      normalise case before grouping.
+  - name: is_gift
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: distinct_count 4 over 'Y', 'N', 'yes' and 'no' with null_count 60 (null_rate
+      0.012); the samples use two different encodings rather than one boolean form, so the
+      column stays VARCHAR.
+  - name: source_system
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Constant column with distinct_count 1, the single value 'legacy_pos', and
+      null_rate 0.0, so it is retained as a lineage marker for the source system.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (order_id, line_no) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT order_id, line_no
+        FROM silver.silver_messy_orders
+        GROUP BY order_id, line_no
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:d1da76a822e52f615a30282b009dcd11643e0c6a9a98c3ff0dcaaa057b946286
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionGrain
+  value: order-id-plus-line-no
+- property: decisionExactDuplicates
+  value: collapsed-on-order-line-keys
+- property: decisionDropAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionShipDateMixedFormats
+  value: retained-as-text-pending-parsing
+- property: decisionQtyMixedNumeric
+  value: retained-as-text-pending-parsing
+- property: decisionIsGiftEncodings
+  value: mixed-boolean-encodings-retained
+- property: decisionStatusCasing
+  value: case-variants-retained
+- property: decisionSparseColumns
+  value: retained-nullable
+- property: decisionUnitPricePrecision
+  value: narrowed-to-decimal-10-2
+- property: decisionNegativeUnitPrice
+  value: retained-for-review
+- property: decisionOrderTimestampCast
+  value: iso-text-cast-to-timestamp
+- property: decisionUntrustedFreeText
+  value: stored-verbatim-never-executed

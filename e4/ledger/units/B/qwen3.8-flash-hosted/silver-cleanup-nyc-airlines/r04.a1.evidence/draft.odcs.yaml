@@ -1,0 +1,98 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T11:17:07.019000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_airlines
+name: Silver nyc airlines
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver `silver_nyc_airlines` is a cleaned, one-row-per-airline-code reference table
+    for airline identity attributes used to join and enrich operational or analytics datasets.
+  usage: Read this table as one airline reference row per carrier code; join flight, booking,
+    or operational data to `silver_nyc_airlines` using `airline_code`. Consumers do not need
+    to filter flagged rows because no derived flag was proposed, and they should not rely
+    on dropped Airbyte metadata fields as business identifiers.
+  limitations: 'This proposal is based only on the bronze profile: 16 rows, `duplicate_row_rate`
+    0.0, and `null_rate` 0.0 for both business columns. It assumes the observed uniqueness
+    of `carrier` continues in the warehouse, and it does not preserve Airbyte capture fields
+    or resolve any duplicate or null patterns that may appear in future loads.'
+schema:
+- name: silver_nyc_airlines
+  physicalName: silver_nyc_airlines
+  logicalType: object
+  physicalType: table
+  description: Silver `silver_nyc_airlines` is a cleaned, one-row-per-airline-code reference
+    table for airline identity attributes used to join and enrich operational or analytics
+    datasets.
+  properties:
+  - name: airline_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Bronze `carrier` has `null_count` 0, `distinct_count` 16, and sample values
+      such as `AA` and `DL`; these zero-null, distinct two-letter codes support a required
+      silver identifier renamed to `airline_code`.
+  - name: airline_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Bronze `name` has `null_count` 0, `distinct_count` 16, and sample values
+      such as `Delta Air Lines Inc.`; it is retained as text and renamed to `airline_name`
+      for business clarity.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (airline_code) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT airline_code
+        FROM silver.silver_nyc_airlines
+        GROUP BY airline_code
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:563ce524575653bb56c6486fca096627efd990b3d17b0b48912886100b1cda22
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionDuplicateRows
+  value: none-observed
+- property: decisionMetadataColumns
+  value: dropped-airbyte-metadata
+- property: decisionGrain
+  value: one-airline-per-code
+- property: decisionColumnRenaming
+  value: business-snake-case-names
+- property: decisionNullHandling
+  value: required-zero-null-business-columns
+- property: decisionTypeHandling
+  value: text-preserving-no-cast
+- property: decisionDerivedFlags
+  value: none-proposed

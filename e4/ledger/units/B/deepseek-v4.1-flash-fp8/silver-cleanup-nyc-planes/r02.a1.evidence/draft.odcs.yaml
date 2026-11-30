@@ -1,0 +1,158 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T06:07:16.999000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_planes
+name: Silver nyc planes
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: silver_nyc_planes is the cleaned aircraft reference dimension for the N-number
+    registration fleet, with capture metadata stripped, integral decimals narrowed to integers,
+    and one row per aircraft; it feeds aircraft attribute joins onto flight records and fleet-composition
+    analysis by manufacturer, model, engine type and seat count.
+  usage: 'Join on tailnum, which is unique per row. Treat speed as reported only for a small
+    minority of aircraft: it is null for 99.3% of rows, so a null means not reported rather
+    than zero or unknown speed. year is null for 2.1% of aircraft and should be handled as
+    missing rather than defaulted. Consumers wanting rotorcraft should use the derived is_rotorcraft
+    flag, and model must be treated as an opaque text designator, not a number.'
+  limitations: 'The cleanup applied no dedupe because duplicate_row_rate is 0.0 and did not
+    resolve missing values: speed''s 99.3% null rate and year''s 2.1% null rate are carried
+    into silver as nulls. model was left unparsed as text because its samples mix numeric
+    and alphanumeric designators, so manufacturer/model normalization is out of scope here.
+    Three Airbyte capture columns were dropped, and the declared tailnum grain remains unverified
+    against the warehouse until a reviewer measures it.'
+schema:
+- name: silver_nyc_planes
+  physicalName: silver_nyc_planes
+  logicalType: object
+  physicalType: table
+  description: silver_nyc_planes is the cleaned aircraft reference dimension for the N-number
+    registration fleet, with capture metadata stripped, integral decimals narrowed to integers,
+    and one row per aircraft; it feeds aircraft attribute joins onto flight records and fleet-composition
+    analysis by manufacturer, model, engine type and seat count.
+  properties:
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: tailnum is VARCHAR with 3322 distinct values across 3322 rows and null_count
+      0 (null_rate 0.0); samples such as N10156 and N102UW are aircraft registration numbers,
+      one per aircraft.
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: year landed as DECIMAL(38,9) but every sample is integral (min 1956.0, max
+      2013.0, 46 distinct), so it is cast to INTEGER; null_count 70 (null_rate 0.021072) is
+      retained rather than imputed.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: type has only 3 distinct values (Fixed wing multi engine, Fixed wing single
+      engine, Rotorcraft) with null_count 0 (null_rate 0.0), so it stays a required text column.
+  - name: manufacturer
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: manufacturer has 35 distinct values such as BOEING, AIRBUS and BEECH with
+      null_count 0 (null_rate 0.0), so it stays text and required.
+  - name: model
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: model carries 127 distinct values with null_count 0 (null_rate 0.0); samples
+      mix pure digits (150, 230, 550) with alphanumeric designators (172E, 206B, 210-5(205)),
+      so the column is kept as text rather than cast to a number.
+  - name: engines
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: engines landed as DECIMAL(38,9) with 4 distinct integral values 1.0 to 4.0
+      (min 1.0, max 4.0) and null_count 0 (null_rate 0.0), so it is cast to a required INTEGER.
+  - name: seats
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: seats landed as DECIMAL(38,9) with 48 distinct integral values between 2.0
+      and 450.0 and null_count 0 (null_rate 0.0), so it is cast to a required INTEGER.
+  - name: speed
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 'speed is sparsely populated: null_count 3299 of 3322 rows gives null_rate
+      0.993076; its 13 distinct values (90.0 to 432.0) are all integral, so it is cast to
+      INTEGER but stays optional and mostly null.'
+  - name: engine
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: engine has 6 distinct values (4 Cycle, Reciprocating, Turbo-fan, Turbo-jet,
+      Turbo-prop, Turbo-shaft) with null_count 0 (null_rate 0.0), so it stays a required text
+      column.
+  - name: is_rotorcraft
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: The 3 distinct type values include Rotorcraft alongside the two Fixed wing
+      values, so a boolean is_rotorcraft flag is derived from type; type has null_count 0
+      (null_rate 0.0), so the flag is always computable.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (tailnum) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT tailnum
+        FROM silver.silver_nyc_planes
+        GROUP BY tailnum
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:d775f9080fcb9731f1489bfc4933efc20b764c7dff57f90224131c77ea50b3f5
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: no-duplicates-detected
+- property: decisionGrain
+  value: one-row-per-tailnum
+- property: decisionDecimalToIntegerCasts
+  value: integral-decimals-cast-to-integer
+- property: decisionSpeedSparse
+  value: retained-nullable
+- property: decisionYearNulls
+  value: retained-nullable
+- property: decisionModelKeptAsText
+  value: no-numeric-cast
+- property: decisionCaptureColumnsDropped
+  value: excluded-as-capture-artifacts
+- property: decisionRotorcraftFlag
+  value: derived-boolean-flag

@@ -1,0 +1,179 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T14:00:27.050000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_order_line_items
+name: Silver order line items
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'Silver cleaning of the legacy POS order line-item feed: one row per order line
+    (order_id, line_no) with typed timestamps, a nullable gift flag, and free-form fields
+    retained as text where source formats are inconsistent.'
+  usage: Query silver_order_line_items at the (order_id, line_no) grain. Filter is_gift_flag
+    = true for gift-related analytics. Treat qty, ship_date, and status as unnormalised text—cast
+    or map them in your own query logic rather than assuming a canonical format. Rows with
+    null customer_email, notes, or is_gift_flag represent the majority of the data and are
+    expected.
+  limitations: 'Exact-duplicate removal (8% of 5,000 rows) collapses the table to the unique
+    grain but does not fix logical inconsistencies: qty contains the non-numeric string ''three''
+    (1 of 41 distinct values) and ship_date mixes at least six date formats plus ''TBD'' (44
+    distinct values, 26.4% null). customer_email is 97% null and notes 61% null; these sparseness
+    patterns are preserved, not imputed. The Airbyte metadata columns (_airbyte_raw_id, _airbyte_extracted_at,
+    _airbyte_meta) are dropped and no re-extraction lineage is carried forward.'
+schema:
+- name: silver_order_line_items
+  physicalName: silver_order_line_items
+  logicalType: object
+  physicalType: table
+  description: 'Silver cleaning of the legacy POS order line-item feed: one row per order
+    line (order_id, line_no) with typed timestamps, a nullable gift flag, and free-form fields
+    retained as text where source formats are inconsistent.'
+  properties:
+  - name: order_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: 4,000 distinct values across 5,000 rows with null_rate 0.0; samples (ORD-100001
+      through ORD-100010) confirm a stable identifier pattern. Renamed from 'Order ID' to
+      snake_case.
+  - name: line_no
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: Already INTEGER with distinct_count 7 (min 1, max 7) and null_rate 0.0; renamed
+      from CamelCase 'LineNo' to snake_case.
+  - name: sku
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 320 distinct values, null_rate 0.0; samples include alphanumeric codes (84029E,
+      85123A) and text labels (BANK CHARGES, DOT), confirming a free-form identifier that
+      must stay VARCHAR.
+  - name: qty
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Landed as VARCHAR with 41 distinct values and null_rate 0.002 (10 nulls);
+      samples include non-numeric text ('three') and mixed-precision numbers ('2.0', '-3'),
+      so the column is retained as text to avoid a lossy cast.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: 212 distinct values, min -5.0, max 1250.0, null_rate 0.0; kept at the landed
+      DECIMAL(38,9) because the 10 samples (0.42, 0.85, 7.5, etc.) cannot confirm all 212
+      values fit a narrower precision.
+  - name: order_ts
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: 1,880 distinct values, null_rate 0.0; all 10 samples are well-formed 'YYYY-MM-DD
+      HH:MM:SS' timestamps (e.g. 2024-01-05 09:15:00), justifying a cast from VARCHAR to TIMESTAMP.
+  - name: ship_date
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 44 distinct values, null_rate 0.264 (1,320 nulls); samples show wildly inconsistent
+      formats (01/07/2024, 07.01.2024, 2024-01-07, 2024-1-9, Jan 9 2024, TBD, and empty string),
+      so the column is retained as text and a single reliable cast is not possible.
+  - name: customer_email
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 140 distinct values but null_rate 0.97 (4,850 of 5,000 rows null); the column
+      is sparsely populated and retained as nullable text.
+  - name: notes
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 2,100 distinct values, null_rate 0.61 (3,050 nulls); free-form delivery instructions
+      of varying length (one sample exceeds the 120-char cap and is truncated), sparsely populated
+      and retained as nullable text.
+  - name: status
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 5 distinct values, null_rate 0.0; values are case-inconsistent (CANCELLED/cancelled,
+      Shipped/shipped) and retained as-is in VARCHAR—normalisation is a downstream concern,
+      not a silver-level type change.
+  - name: is_gift
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 4 distinct values (Y, N, yes, no), null_rate 0.012 (60 nulls); raw text retained
+      for audit while a derived boolean flag provides a typed alternative.
+  - name: is_gift_flag
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: false
+    description: Derived BOOLEAN from the four distinct values (Y/yes → true, N/no → false,
+      null → null); null_rate 0.012 mirrors the source so the flag is nullable.
+  - name: source_system
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Single distinct value 'legacy_pos', null_rate 0.0; retained as a constant
+      provenance tag for downstream filtering.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (order_id, line_no) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT order_id, line_no
+        FROM silver.silver_order_line_items
+        GROUP BY order_id, line_no
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:d1da76a822e52f615a30282b009dcd11643e0c6a9a98c3ff0dcaaa057b946286
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: removed-8-percent
+- property: decisionGrain
+  value: order-id-plus-line-no
+- property: decisionAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionQty
+  value: retained-as-text
+- property: decisionShipDate
+  value: retained-as-text
+- property: decisionCustomerEmail
+  value: retained-nullable-97pct-null
+- property: decisionNotes
+  value: retained-nullable-61pct-null
+- property: decisionStatusCase
+  value: raw-case-retained
+- property: decisionGiftFlag
+  value: derived-boolean

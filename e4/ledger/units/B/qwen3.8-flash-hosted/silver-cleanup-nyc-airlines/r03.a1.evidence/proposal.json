@@ -1,0 +1,90 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "carrier has null_rate 0.0, null_count 0, and distinct_count 16 against row_count 16, supporting retention as a required airline code. The listed distinct values, such as 9E, AA, AS, and DL, are short two-character carrier identifiers.",
+      "required": true,
+      "source_column": "carrier",
+      "target_name": "carrier"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "name has null_rate 0.0 and distinct_count 16, so the airline display names are fully populated. Examples in distinct_values include American Airlines Inc. and Virgin America, confirming text carrier names.",
+      "required": true,
+      "source_column": "name",
+      "target_name": "name"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "_airbyte_raw_id carries is_airbyte_metadata true with null_rate 0.0 and distinct_count 16, indicating capture-tool record identifiers rather than business attributes. It is dropped from the silver table.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "_airbyte_extracted_at carries is_airbyte_metadata true with null_rate 0.0, distinct_count 1, and both min and max equal to 2026-09-02T23:26:17. It is extraction metadata and is not needed for the cleaned airline reference.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "_airbyte_meta carries is_airbyte_metadata true with null_rate 0.0, distinct_count 1, and distinct_values containing only {}. It is capture-tool metadata and is dropped.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "The bronze table has row_count 16 and duplicate_row_rate 0.0, so no exact duplicate rows are present in the profile evidence. The silver cleanup therefore uses dedupe_strategy none.",
+      "value": "none-observed"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "carrier has null_rate 0.0 and distinct_count 16, matching row_count 16, while name also has distinct_count 16. The smallest defensible non-drop grain is carrier, so grain_keys is carrier.",
+      "value": "carrier-code-grain"
+    },
+    {
+      "key": "decisionDroppedMetadata",
+      "rationale": "All columns named _airbyte_raw_id, _airbyte_extracted_at, and _airbyte_meta have is_airbyte_metadata true. These columns are dropped because they are Airbyte capture metadata, not airline business data.",
+      "value": "excluded-as-capture-artifacts"
+    },
+    {
+      "key": "decisionNullHandling",
+      "rationale": "carrier and name both have null_rate 0.0 and null_count 0, so they are proposed as required fields with null_handling not_applicable. No null imputation or row dropping is proposed.",
+      "value": "required-for-zero-null-fields"
+    },
+    {
+      "key": "decisionTypes",
+      "rationale": "carrier and name are already VARCHAR with string-like distinct values, including carrier codes such as 9E and airline names such as Delta Air Lines Inc. No cast is proposed because the profile samples do not justify changing the landed types.",
+      "value": "kept-source-text-types"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "carrier"
+  ],
+  "limitations": "The cleanup only drops Airbyte metadata columns; it does not standardize carrier codes, airline names, or airline group relationships. Uniqueness is based on the profile evidence of row_count 16 with carrier distinct_count 16 and duplicate_row_rate 0.0, so broader historical uniqueness and business-rule validation must be confirmed against the warehouse before approval.",
+  "purpose": "silver_nyc_airlines is the cleaned bronze airline reference table for NYC airline data, retaining carrier codes and airline display names while dropping Airbyte capture metadata. It can feed a small airline lookup or dimension used to enrich flight-related silver or gold tables.",
+  "target_table": "silver_nyc_airlines",
+  "usage": "Consumers should join flight or operational records on carrier to resolve airline identity. The declared grain is one row per carrier, and carrier is expected to be non-null; if warehouse measurements show duplicate carrier values or changed null patterns, review the contract before relying on the grain."
+}

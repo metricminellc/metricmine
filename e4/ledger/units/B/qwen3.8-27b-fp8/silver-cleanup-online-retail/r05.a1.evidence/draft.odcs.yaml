@@ -1,0 +1,151 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T13:47:56.972000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_online_retail_ii
+name: Silver online retail ii
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'Silver line-item table for the Online Retail II catalogue: one row per product
+    (stockcode) on a specific invoice, carrying quantity, unit price, invoice timestamp, customer
+    reference, and country. It feeds downstream reporting, revenue analytics, and customer-geography
+    roll-ups.'
+  usage: 'Read one row as one invoice line. Filter or exclude rows where description is NULL
+    (≈ 0.5 %) or where customer_id is NULL (≈ 30 %) depending on the analysis. Use (invoice,
+    stockcode) as the join key to aggregate line items per invoice. Treat quantity as signed:
+    negative values indicate returns or credit lines.'
+  limitations: Three Airbyte metadata columns were dropped and roughly 506 exact-duplicate
+    rows (1.12 % of 45,228) were removed. The description column retains source whitespace
+    and 228 NULLs (0.5 %). The customer_id column is NULL in 13,468 rows (29.8 %), meaning
+    nearly a third of line items cannot be attributed to a customer. The quantity and price
+    casts assume the integral / two-decimal patterns seen in all samples hold across the full
+    column; a reviewer should confirm with a full-scan check before approval.
+schema:
+- name: silver_online_retail_ii
+  physicalName: silver_online_retail_ii
+  logicalType: object
+  physicalType: table
+  description: 'Silver line-item table for the Online Retail II catalogue: one row per product
+    (stockcode) on a specific invoice, carrying quantity, unit price, invoice timestamp, customer
+    reference, and country. It feeds downstream reporting, revenue analytics, and customer-geography
+    roll-ups.'
+  properties:
+  - name: invoice
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Invoice reference number with 2,330 distinct values across 45,228 rows and
+      null_rate 0.0; samples ("489434"–"489443") are numeric strings retained as VARCHAR because
+      invoice identifiers are treated as opaque keys, not quantities.
+  - name: stockcode
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: Product stock code with 3,141 distinct values and null_rate 0.0; samples
+      show mixed alphanumeric codes ("10002", "10002R", "10123C", "10123G"), so the column
+      is retained as VARCHAR to preserve letter-suffixed variant codes.
+  - name: description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Free-text product description with 3,045 distinct values and null_count 228
+      (null_rate 0.005); samples include leading/trailing whitespace (" 3 STRIPEY MICE FELTCRAFT",
+      " BROWN  PIRATE TREASURE CHEST ") and non-product entries ("Bank Charges"), so the column
+      is kept as nullable VARCHAR without trimming.
+  - name: quantity
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Landed as DECIMAL(38,9) but all 10 samples (−1395.0 through −504.0) and the
+      stated min (−1395.0) / max (5,184.0) are whole numbers with 233 distinct values, supporting
+      a safe cast to INTEGER.
+  - name: invoicedate
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: Landed as VARCHAR with 2,004 distinct values and null_rate 0.0; all 10 samples
+      are ISO-8601 timestamps ("2009-12-01 07:45:00" through "2009-12-01 09:50:00"), justifying
+      a cast to TIMESTAMP.
+  - name: price
+    logicalType: number
+    physicalType: DECIMAL(10,2)
+    required: true
+    description: Landed as DECIMAL(38,9) with 295 distinct values, min 0.0 and max 1,998.49;
+      all 10 samples (0.0, 0.04, 0.06 … 0.18) carry at most two decimal places, supporting
+      a tightening cast to DECIMAL(10,2).
+  - name: customer_id
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Landed as DECIMAL(38,9) with 1,045 distinct values and null_count 13,468
+      (null_rate 0.298); all 10 samples (12,346.0–12,437.0) and the stated min 12,346.0 /
+      max 18,287.0 are integral, supporting a cast to INTEGER. The column is retained as nullable
+      because roughly 30 % of rows lack a customer assignment.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Country name with 24 distinct values and null_rate 0.0; samples span "Australia"
+      through "Germany" (including "EIRE" and "Channel Islands"), confirming a text dimension
+      column.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (invoice, stockcode) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT invoice, stockcode
+        FROM silver.silver_online_retail_ii
+        GROUP BY invoice, stockcode
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:79f801e1d8182ee55a32a0e3323134a27fec839c5a5478edfb8f5683cf5221f0
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: excluded-one-row-per-full-match
+- property: decisionGrain
+  value: invoice-plus-stockcode
+- property: decisionAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionQuantityCast
+  value: decimal-38-9-to-integer
+- property: decisionInvoiceDateCast
+  value: varchar-to-timestamp
+- property: decisionPriceCast
+  value: decimal-38-9-to-decimal-10-2
+- property: decisionCustomerIdNullable
+  value: retained-nullable-integer
+- property: decisionDescriptionNullable
+  value: retained-nullable-varchar

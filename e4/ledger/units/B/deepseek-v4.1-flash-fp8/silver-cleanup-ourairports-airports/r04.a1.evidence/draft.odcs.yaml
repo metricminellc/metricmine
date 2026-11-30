@@ -1,0 +1,207 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T10:59:12.145000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_airports
+name: Silver ourairports airports
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver airport reference table derived from bronze ourairports_airports, with one
+    row per airport, heliport, or seaplane base, feeding location and route analysis.
+  usage: Use ident as the declared grain for joins; scheduled_service is boolean and type
+    remains a categorical text field. Consumers should deliberately filter by type or scheduled_service
+    and treat nulls in nullable fields as unknown rather than zero or empty.
+  limitations: No dedupe was applied because duplicate_row_rate is 0.0 on 9057 rows, and Airbyte
+    capture columns were dropped. Sparse columns local_code (null_rate 0.636635), home_link
+    (0.749034), and keywords (0.679585) are retained nullable; the id and elevation_ft integer
+    casts rely on observed integral samples, and unobserved non-integral values would need
+    review.
+schema:
+- name: silver_ourairports_airports
+  physicalName: silver_ourairports_airports
+  logicalType: object
+  physicalType: table
+  description: Silver airport reference table derived from bronze ourairports_airports, with
+    one row per airport, heliport, or seaplane base, feeding location and route analysis.
+  properties:
+  - name: id
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: All ten sampled values are integral digit strings such as 10309, 1058, and
+      111, and null_rate is 0.0, so the VARCHAR id can be cast to INTEGER; distinct_count
+      9057 equals row_count 9057.
+  - name: ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: null_rate is 0.0 and distinct_count 9057 equals row_count 9057, so ident
+      is unique and required; sampled values such as 03N and 07FA are airport identifiers.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate is 0.0 and distinct_count is 5 with distinct_values heliport, large_airport,
+      medium_airport, seaplane_base, and small_airport, so type is a required categorical
+      column.
+  - name: name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate is 0.0 and distinct_count is 9006 across 9057 rows, so name is
+      required and nearly unique; samples include A Coruña Airport and Aalborg Airport.
+  - name: latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: null_rate is 0.0 and min/max are -79.777778 and 82.517263, within the landed
+      DECIMAL(38,9) latitude range; samples such as -62.191026 show decimal coordinates.
+  - name: longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: null_rate is 0.0 and min/max are -179.876999 and 179.9757, within the landed
+      DECIMAL(38,9) longitude range; samples include -179.876999 and -176.46514.
+  - name: elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 335 values (null_rate 0.036988) are null and are retained; sampled values
+      such as -1266.0 and -70.0 are integral, so DECIMAL(38,9) is cast to INTEGER.
+  - name: continent
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate is 0.0 and distinct_count is 7 with distinct_values AF, AN, AS,
+      EU, NA, OC, and SA, so continent is a required categorical column.
+  - name: iso_country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate is 0.0 and distinct_count is 239; sampled values such as AD, AE,
+      and AF are two-letter country codes, so iso_country remains required text.
+  - name: iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate is 0.0 and distinct_count is 2169; sampled values such as AD-08
+      and AE-AZ show region codes, so iso_region remains required text.
+  - name: municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 360 values (null_rate 0.039748) are null and are retained; distinct_count
+      is 8049 with samples such as Aachen and Aalborg, so municipality remains nullable text.
+  - name: scheduled_service
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: null_rate is 0.0 and distinct_count is 2 with only no and yes, so the VARCHAR
+      column can be cast to BOOLEAN.
+  - name: icao_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 1237 values (null_rate 0.136579) are null and are retained; distinct_count
+      is 7820 and samples such as AGAF are ICAO codes, so icao_code remains nullable text.
+  - name: iata_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate is 0.0 and distinct_count 9057 equals row_count 9057; sampled three-letter
+      values such as AAA and AAB show iata_code is a required unique code.
+  - name: gps_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 488 values (null_rate 0.053881) are null and are retained; distinct_count
+      is 8569 and samples such as 03N and 05AA show gps_code remains nullable text.
+  - name: local_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 5766 values (null_rate 0.636635) are null, so local_code is sparsely populated
+      and remains nullable; distinct_count is 3193 with samples such as 00C and 00F.
+  - name: home_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 6784 values (null_rate 0.749034) are null, so home_link is sparsely populated
+      and remains nullable; distinct_count is 2272 and samples such as http://GillespieField.com/
+      are URL strings.
+  - name: wikipedia_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 1185 values (null_rate 0.130838) are null and are retained; distinct_count
+      is 7870 and samples such as http://de.wikipedia.org/wiki/Albertus_Airport are URL strings,
+      so wikipedia_link remains nullable text.
+  - name: keywords
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 6155 values (null_rate 0.679585) are null, so keywords is sparsely populated
+      and remains nullable; distinct_count is 2883 and samples include free-text keyword strings.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (ident) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT ident
+        FROM silver.silver_ourairports_airports
+        GROUP BY ident
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:113a01272f19c485ada9b62583be7449fbfd55b60fb304b18139a17614cf0ec2
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionDuplicateRows
+  value: none-observed
+- property: decisionGrain
+  value: ident
+- property: decisionIdCast
+  value: varchar-to-integer
+- property: decisionElevationCast
+  value: decimal-to-integer
+- property: decisionScheduledServiceCast
+  value: yes-no-to-boolean
+- property: decisionNullHandling
+  value: retained-nullable
+- property: decisionSparseColumns
+  value: retained-sparse
+- property: decisionRecordKindFlags
+  value: none-derived
+- property: decisionAirbyteMetadata
+  value: dropped-capture-artifacts
+- property: decisionCoordinatePrecision
+  value: retained-decimal-38-9

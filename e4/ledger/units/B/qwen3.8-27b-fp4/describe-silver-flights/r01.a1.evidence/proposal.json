@@ -1,0 +1,606 @@
+{
+  "changes": [],
+  "columns": [
+    {
+      "description": "Calendar date on which the flight was scheduled to depart. Covers the first half of 2013.",
+      "logical_type": "date",
+      "name": "flight_date",
+      "physical_type": "DATE",
+      "rationale": "null_rate 0.0 over 166,158 rows; 181 distinct dates from 2013-01-01 to 2013-06-30; samples show consecutive daily values.",
+      "required": true
+    },
+    {
+      "description": "Two-letter IATA operating carrier code identifying the airline that operated the flight.",
+      "logical_type": "string",
+      "name": "carrier_code",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0; 16 distinct values (9E, AA, AS, B6, DL, EV, F9, FL, HA, MQ, OO, UA, US, VX, WN, YV); all non-null.",
+      "required": true
+    },
+    {
+      "description": "Numeric flight number assigned by the carrier for this routing on the given date.",
+      "logical_type": "integer",
+      "name": "flight_number",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0; 2,994 distinct values, range 1–8,500; samples show low integers (1–10) typical of carrier flight numbering.",
+      "required": true
+    },
+    {
+      "description": "Three-letter IATA code of the origin airport; limited to the three New York-area airports (EWR, JFK, LGA).",
+      "logical_type": "string",
+      "name": "origin_airport",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0; exactly 3 distinct values (EWR, JFK, LGA) confirming the table's geographic scope.",
+      "required": true
+    },
+    {
+      "description": "Scheduled departure time in local HHMM24 format (e.g. 0500 for 05:00, 2359 for 23:59).",
+      "logical_type": "integer",
+      "name": "sched_dep_hhmm",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0; 969 distinct values, range 500–2359; samples (500, 501, 505…) confirm HHMM24 encoding.",
+      "required": true
+    },
+    {
+      "description": "Three-letter IATA code of the destination airport for the flight.",
+      "logical_type": "string",
+      "name": "dest_airport",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0; 100 distinct values; samples (ABQ, ACK, ALB, ATL, AUS…) confirm IATA airport codes.",
+      "required": true
+    },
+    {
+      "description": "N-number tail registration of the specific aircraft assigned to the flight; null when the carrier did not report it.",
+      "logical_type": "string",
+      "name": "tail_number",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.009154 (1,521 nulls of 166,158); 3,825 distinct values; samples (D942DN, N0EGMQ, N10156…) are US tail numbers.",
+      "required": false
+    },
+    {
+      "description": "Boolean flag indicating whether the flight was cancelled rather than operated.",
+      "logical_type": "boolean",
+      "name": "is_cancelled",
+      "physical_type": "BOOLEAN",
+      "rationale": "null_rate 0.0; exactly 2 distinct values (true, false); boolean type confirms binary semantics.",
+      "required": true
+    },
+    {
+      "description": "Actual local departure time in HHMM24 format; null when the flight did not depart (cancelled or incomplete record).",
+      "logical_type": "integer",
+      "name": "dep_hhmm",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.029388 (4,883 nulls); 1,291 distinct values, range 1–2,400; samples (1–10) reflect early-morning departures in HHMM24.",
+      "required": false
+    },
+    {
+      "description": "Departure delay in minutes relative to schedule; negative values indicate early departure. Null for flights that did not depart.",
+      "logical_type": "integer",
+      "name": "dep_delay_minutes",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.029388 (4,883 nulls, same as dep_hhmm); 469 distinct values, range −33 to 1,301; samples (−33, −30, −27…) confirm signed delay.",
+      "required": false
+    },
+    {
+      "description": "Actual local arrival time in HHMM24 format; null when the flight did not arrive (cancelled or incomplete record).",
+      "logical_type": "integer",
+      "name": "arr_hhmm",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0307 (5,101 nulls); 1,392 distinct values, range 1–2,400; samples (1–10) consistent with HHMM24 encoding.",
+      "required": false
+    },
+    {
+      "description": "Scheduled arrival time in local HHMM24 format.",
+      "logical_type": "integer",
+      "name": "sched_arr_hhmm",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0; 1,134 distinct values, range 1–2,359; samples (1–10) confirm HHMM24 encoding; always present regardless of cancellation.",
+      "required": true
+    },
+    {
+      "description": "Arrival delay in minutes relative to schedule; negative values indicate early arrival. Null for flights that did not arrive.",
+      "logical_type": "integer",
+      "name": "arr_delay_minutes",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.032981 (5,480 nulls); 526 distinct values, range −86 to 1,272; samples (−86, −79, −75…) confirm signed delay.",
+      "required": false
+    },
+    {
+      "description": "Total minutes of flight time between actual departure and actual arrival; null for flights that did not complete the segment.",
+      "logical_type": "integer",
+      "name": "air_time_minutes",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.032981 (5,480 nulls, same as arr_delay_minutes); 484 distinct values, range 20–695; samples (20–29) reflect short domestic segments.",
+      "required": false
+    },
+    {
+      "description": "Great-circle distance of the flight segment in statute miles.",
+      "logical_type": "integer",
+      "name": "distance_miles",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0; 203 distinct values, range 80–4,983; samples (80, 94, 96, 116…) confirm mile distances for domestic routes.",
+      "required": true
+    },
+    {
+      "description": "Hour component (0–23) of the scheduled local departure time; in this dataset values range 5–23.",
+      "logical_type": "integer",
+      "name": "sched_dep_hour_local",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0; 19 distinct values (5 through 23); min 5, max 23—no rows carry hours 0–4, likely reflecting the absence of overnight scheduled departures in this scope.",
+      "required": true
+    },
+    {
+      "description": "Minute component (0–59) of the scheduled local departure time.",
+      "logical_type": "integer",
+      "name": "sched_dep_minute_local",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0; 60 distinct values, range 0–59; samples (0–9) confirm standard minute-of-hour encoding.",
+      "required": true
+    },
+    {
+      "description": "Scheduled departure instant expressed as a UTC timestamp, truncated to the hour for this dataset.",
+      "logical_type": "date",
+      "name": "departure_hour_utc",
+      "physical_type": "TIMESTAMP",
+      "rationale": "null_rate 0.0; 3,439 distinct values; range 2013-01-01T10:00:00 to 2013-07-01T03:00:00; samples are hourly UTC stamps consistent with the 2013 H1 date range.",
+      "required": true
+    },
+    {
+      "description": "Full legal or trading name of the operating carrier, corresponding one-to-one with carrier_code.",
+      "logical_type": "string",
+      "name": "carrier_name",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0; 16 distinct values matching the 16 carrier codes (e.g. 'American Airlines Inc.', 'Delta Air Lines Inc.'); samples confirm full corporate names.",
+      "required": true
+    },
+    {
+      "description": "Manufacturer or registrant name of the operating aircraft as reported by the airline; null when the carrier did not supply aircraft data.",
+      "logical_type": "string",
+      "name": "aircraft_manufacturer",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.160426 (26,656 nulls); 34 distinct values; samples (AGUSTA SPA, AIRBUS, BEECH, BELL, BOEING, BOMBARDIER INC) are aviation manufacturers.",
+      "required": false
+    },
+    {
+      "description": "Model or type designation of the operating aircraft (e.g. 737, A320, CRJ); null when the carrier did not supply aircraft data.",
+      "logical_type": "string",
+      "name": "aircraft_model",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.160426 (26,656 nulls, same as manufacturer); 121 distinct values; samples (150, 172E, 206B, 310Q, 421C, 550) are aircraft model codes.",
+      "required": false
+    },
+    {
+      "description": "Year the operating aircraft was manufactured; null when the carrier did not supply full aircraft data.",
+      "logical_type": "integer",
+      "name": "aircraft_manufacture_year",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.176531 (29,332 nulls, slightly higher than the other aircraft fields); 46 distinct values, range 1,956–2,013; samples (1956, 1959, 1963…) span the fleet vintage.",
+      "required": false
+    },
+    {
+      "description": "Number of passenger seats on the operating aircraft; null when the carrier did not supply aircraft data.",
+      "logical_type": "integer",
+      "name": "aircraft_seat_count",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.160426 (26,656 nulls); 47 distinct values, range 2–450; samples (2, 4, 5, 6, 7, 8, 9, 10, 11, 14) reflect regional through widebody seat counts.",
+      "required": false
+    },
+    {
+      "description": "Primary engine type of the operating aircraft (e.g. Turbo-fan, Turbo-prop, Reciprocating); null when the carrier did not supply aircraft data.",
+      "logical_type": "string",
+      "name": "aircraft_engine_type",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.160426 (26,656 nulls); 6 distinct values (4 Cycle, Reciprocating, Turbo-fan, Turbo-jet, Turbo-prop, Turbo-shaft); standard FAA engine categories.",
+      "required": false
+    },
+    {
+      "description": "Full common name of the origin airport, corresponding one-to-one with origin_airport.",
+      "logical_type": "string",
+      "name": "origin_airport_name",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0; exactly 3 distinct values (John F. Kennedy International Airport, LaGuardia Airport, Newark Liberty International Airport) matching the 3 IATA origin codes.",
+      "required": true
+    },
+    {
+      "description": "Municipality in which the origin airport is located; New York for JFK and LGA, Newark for EWR.",
+      "logical_type": "string",
+      "name": "origin_municipality",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0; exactly 2 distinct values (New York, Newark); samples confirm the two cities hosting the three origin airports.",
+      "required": true
+    },
+    {
+      "description": "Elevation of the origin airport field above mean sea level, in feet; one of three fixed values corresponding to the three origin airports.",
+      "logical_type": "integer",
+      "name": "origin_elevation_ft",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0; exactly 3 distinct values (13, 18, 21) matching the 3 origin airports; min 13, max 21 feet.",
+      "required": true
+    },
+    {
+      "description": "Length of the longest runway at the origin airport in feet; one of three fixed values corresponding to the three origin airports.",
+      "logical_type": "integer",
+      "name": "origin_longest_runway_ft",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0; exactly 3 distinct values (7,002, 11,000, 14,511) matching the 3 origin airports; min 7,002, max 14,511 feet.",
+      "required": true
+    },
+    {
+      "description": "Full common name of the destination airport; null for the small share of records lacking a matched destination reference.",
+      "logical_type": "string",
+      "name": "dest_airport_name",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.02089 (3,471 nulls); 99 distinct values; samples (Akron Canton Regional, Atlanta, Austin Bergstrom…) are IATA-matched airport names.",
+      "required": false
+    },
+    {
+      "description": "Municipality in which the destination airport is located; null when the destination reference was not matched.",
+      "logical_type": "string",
+      "name": "dest_municipality",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.02089 (3,471 nulls, same as dest_airport_name); 95 distinct values; samples (Aguadilla, Akron, Albany, Atlanta…) are city names.",
+      "required": false
+    },
+    {
+      "description": "ISO 3166-2 region code for the destination (e.g. US-CA, US-TX); null when the destination reference was not matched.",
+      "logical_type": "string",
+      "name": "dest_iso_region",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.02089 (3,471 nulls); 45 distinct values; samples (PR-U-A, US-AL, US-AR, US-AZ, US-CA…) confirm ISO region codes.",
+      "required": false
+    },
+    {
+      "description": "Elevation of the destination airport field above mean sea level in feet; null when the destination reference was not matched.",
+      "logical_type": "integer",
+      "name": "dest_elevation_ft",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.02089 (3,471 nulls); 90 distinct values, range 3–6,606 feet; samples (3, 4, 8, 9, 13…) span sea-level to high-altitude airports.",
+      "required": false
+    },
+    {
+      "description": "Length of the longest runway at the destination airport in feet; null when the destination reference was not matched.",
+      "logical_type": "integer",
+      "name": "dest_longest_runway_ft",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.02089 (3,471 nulls); 84 distinct values, range 5,076–16,000 feet; samples (5,076, 5,504, 5,700…) are typical runway lengths.",
+      "required": false
+    },
+    {
+      "description": "UTC timestamp of the batch load that inserted or refreshed the record; all 166,158 rows share values within a 16-second window.",
+      "logical_type": "date",
+      "name": "captured_at",
+      "physical_type": "TIMESTAMP",
+      "rationale": "null_rate 0.0; 16 distinct values spanning 2026-09-02T23:25:51 to 2026-09-02T23:26:06 (16 consecutive seconds); indicates a single ingestion batch rather than per-record event time.",
+      "required": true
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionGrainKeys",
+      "rationale": "duplicate_row_rate 0.0 confirms all 166,158 rows are unique; the four-column tuple is the standard DOT on-time performance grain—carrier + flight number + date + origin identifies one operated segment—while 181 dates, 16 carriers, 2,994 flight numbers, and 3 origins provide ample combinatorial space to remain identifying.",
+      "value": "flight_date+carrier_code+flight_number+origin_airport"
+    },
+    {
+      "key": "decisionSparseColumns",
+      "rationale": "aircraft fields (manufacturer, model, year, seat count, engine type) are null for 16–18% of rows and destination reference fields (name, municipality, region, elevation, runway) are null for ~2%; these sparseness patterns reflect upstream reporting gaps, not data quality failures, so the columns are retained as nullable rather than dropped.",
+      "value": "retain-nullable-aircraft-and-dest"
+    },
+    {
+      "key": "decisionCapturedAt",
+      "rationale": "captured_at has 16 distinct values spanning 16 consecutive seconds (2026-09-02T23:25:51 to 23:26:06) across 166,158 rows, indicating one bulk load; it records when the pipeline wrote the table, not a per-record business event.",
+      "value": "single-batch-ingestion"
+    },
+    {
+      "key": "decisionDelaySign",
+      "rationale": "dep_delay_minutes min −33 and arr_delay_minutes min −86 confirm negative values represent early arrivals/departures; no non_negative rule is proposed for these two columns.",
+      "value": "signed-delay-permitted"
+    }
+  ],
+  "grain_keys": [
+    "flight_date",
+    "carrier_code",
+    "flight_number",
+    "origin_airport"
+  ],
+  "limitations": "Aircraft detail columns (manufacturer, model, year, seat count, engine type) are null for 16–18% of rows where the reporting airline did not supply aircraft information; destination reference columns (name, municipality, region, elevation, runway) are null for ~2% of rows. The captured_at column reflects a single 16-second batch load and is not a per-record event time. The sched_dep_hour_local column carries only values 5–23, which likely reflects the absence of overnight scheduled departures in this scope rather than a hard constraint; a reviewer should confirm whether flights scheduled 00:00–04:59 were excluded upstream. The tail_number column has 1,521 nulls (0.9%) with no obvious pattern beyond carrier reporting gaps.",
+  "proposed_version": "1.0.0",
+  "purpose": "Silver-layer table holding one row per operated or cancelled flight segment from the three New York-area airports (JFK, LaGuardia, Newark) during the first half of 2013, sourced from US DOT On-Time Performance data. Each row carries scheduled and actual departure/arrival times, delay minutes, air time, great-circle distance, aircraft details, and origin/destination airport attributes.",
+  "quality_rules": [
+    {
+      "column": "",
+      "kind": "row_count_positive",
+      "rationale": "Profile reports 166,158 rows; the table is a populated flight inventory and should never be empty in production.",
+      "values": []
+    },
+    {
+      "column": "",
+      "kind": "grain_unique",
+      "rationale": "duplicate_row_rate is 0.0 across 166,158 rows; the four-column grain (flight_date, carrier_code, flight_number, origin_airport) should produce no duplicate combinations.",
+      "values": []
+    },
+    {
+      "column": "flight_date",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0 over 166,158 rows; every flight record carries a calendar date.",
+      "values": []
+    },
+    {
+      "column": "carrier_code",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; all 166,158 rows carry an IATA carrier code.",
+      "values": []
+    },
+    {
+      "column": "flight_number",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; all 166,158 rows carry a numeric flight number.",
+      "values": []
+    },
+    {
+      "column": "origin_airport",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; all 166,158 rows carry a three-letter origin IATA code.",
+      "values": []
+    },
+    {
+      "column": "sched_dep_hhmm",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; all 166,158 rows carry a scheduled departure time.",
+      "values": []
+    },
+    {
+      "column": "dest_airport",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; all 166,158 rows carry a destination IATA code.",
+      "values": []
+    },
+    {
+      "column": "is_cancelled",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; the cancellation flag is populated for every row.",
+      "values": []
+    },
+    {
+      "column": "sched_arr_hhmm",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; scheduled arrival time is present for all rows including cancelled flights.",
+      "values": []
+    },
+    {
+      "column": "distance_miles",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; great-circle distance is populated for all 166,158 rows.",
+      "values": []
+    },
+    {
+      "column": "sched_dep_hour_local",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; hour component of scheduled departure is present on every row.",
+      "values": []
+    },
+    {
+      "column": "sched_dep_minute_local",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; minute component of scheduled departure is present on every row.",
+      "values": []
+    },
+    {
+      "column": "departure_hour_utc",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; the UTC departure timestamp is populated for all rows.",
+      "values": []
+    },
+    {
+      "column": "carrier_name",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; all 166,158 rows carry the full carrier name.",
+      "values": []
+    },
+    {
+      "column": "origin_airport_name",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; the origin airport name is present for all rows.",
+      "values": []
+    },
+    {
+      "column": "origin_municipality",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; the origin municipality is present for all rows.",
+      "values": []
+    },
+    {
+      "column": "origin_elevation_ft",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; origin elevation is populated for all rows.",
+      "values": []
+    },
+    {
+      "column": "origin_longest_runway_ft",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; origin runway length is populated for all rows.",
+      "values": []
+    },
+    {
+      "column": "captured_at",
+      "kind": "not_null",
+      "rationale": "null_rate 0.0; the ingestion timestamp is present for all 166,158 rows.",
+      "values": []
+    },
+    {
+      "column": "flight_number",
+      "kind": "non_negative",
+      "rationale": "min 1, max 8,500; a flight number of zero or negative would be invalid.",
+      "values": []
+    },
+    {
+      "column": "sched_dep_hhmm",
+      "kind": "non_negative",
+      "rationale": "min 500, max 2,359; HHMM24 times are inherently non-negative.",
+      "values": []
+    },
+    {
+      "column": "dep_hhmm",
+      "kind": "non_negative",
+      "rationale": "min 1, max 2,400; actual departure times in HHMM24 are non-negative.",
+      "values": []
+    },
+    {
+      "column": "arr_hhmm",
+      "kind": "non_negative",
+      "rationale": "min 1, max 2,400; actual arrival times in HHMM24 are non-negative.",
+      "values": []
+    },
+    {
+      "column": "sched_arr_hhmm",
+      "kind": "non_negative",
+      "rationale": "min 1, max 2,359; scheduled arrival times in HHMM24 are non-negative.",
+      "values": []
+    },
+    {
+      "column": "air_time_minutes",
+      "kind": "non_negative",
+      "rationale": "min 20, max 695; flight time in minutes cannot be negative.",
+      "values": []
+    },
+    {
+      "column": "distance_miles",
+      "kind": "non_negative",
+      "rationale": "min 80, max 4,983; great-circle distance in miles cannot be negative.",
+      "values": []
+    },
+    {
+      "column": "sched_dep_hour_local",
+      "kind": "non_negative",
+      "rationale": "min 5, max 23; an hour-of-day value is inherently non-negative.",
+      "values": []
+    },
+    {
+      "column": "sched_dep_minute_local",
+      "kind": "non_negative",
+      "rationale": "min 0, max 59; a minute-of-hour value is inherently non-negative.",
+      "values": []
+    },
+    {
+      "column": "aircraft_seat_count",
+      "kind": "non_negative",
+      "rationale": "min 2, max 450; seat count cannot be negative.",
+      "values": []
+    },
+    {
+      "column": "origin_elevation_ft",
+      "kind": "non_negative",
+      "rationale": "min 13, max 21; airport elevation above sea level cannot be negative.",
+      "values": []
+    },
+    {
+      "column": "origin_longest_runway_ft",
+      "kind": "non_negative",
+      "rationale": "min 7,002, max 14,511; runway length in feet cannot be negative.",
+      "values": []
+    },
+    {
+      "column": "dest_elevation_ft",
+      "kind": "non_negative",
+      "rationale": "min 3, max 6,606; destination airport elevation cannot be negative.",
+      "values": []
+    },
+    {
+      "column": "dest_longest_runway_ft",
+      "kind": "non_negative",
+      "rationale": "min 5,076, max 16,000; destination runway length cannot be negative.",
+      "values": []
+    },
+    {
+      "column": "carrier_code",
+      "kind": "accepted_values_subset",
+      "rationale": "16 distinct values, all listed in profile; the set is closed by meaning as the 16 IATA codes of carriers operating from the three NY-area airports in 2013 H1.",
+      "values": [
+        "9E",
+        "AA",
+        "AS",
+        "B6",
+        "DL",
+        "EV",
+        "F9",
+        "FL",
+        "HA",
+        "MQ",
+        "OO",
+        "UA",
+        "US",
+        "VX",
+        "WN",
+        "YV"
+      ]
+    },
+    {
+      "column": "origin_airport",
+      "kind": "accepted_values_subset",
+      "rationale": "Exactly 3 distinct values; the table is scoped to New York-area origins so the set is closed.",
+      "values": [
+        "EWR",
+        "JFK",
+        "LGA"
+      ]
+    },
+    {
+      "column": "carrier_name",
+      "kind": "accepted_values_subset",
+      "rationale": "16 distinct values matching the 16 carrier codes one-to-one; the set is closed by the fixed carrier roster in scope.",
+      "values": [
+        "AirTran Airways Corporation",
+        "Alaska Airlines Inc.",
+        "American Airlines Inc.",
+        "Delta Air Lines Inc.",
+        "Endeavor Air Inc.",
+        "Envoy Air",
+        "ExpressJet Airlines Inc.",
+        "Frontier Airlines Inc.",
+        "Hawaiian Airlines Inc.",
+        "JetBlue Airways",
+        "Mesa Airlines Inc.",
+        "SkyWest Airlines Inc.",
+        "Southwest Airlines Co.",
+        "US Airways Inc.",
+        "United Air Lines Inc.",
+        "Virgin America"
+      ]
+    },
+    {
+      "column": "aircraft_engine_type",
+      "kind": "accepted_values_subset",
+      "rationale": "6 distinct values representing the standard FAA engine categories; the set is closed by aviation domain meaning.",
+      "values": [
+        "4 Cycle",
+        "Reciprocating",
+        "Turbo-fan",
+        "Turbo-jet",
+        "Turbo-prop",
+        "Turbo-shaft"
+      ]
+    },
+    {
+      "column": "origin_airport_name",
+      "kind": "accepted_values_subset",
+      "rationale": "Exactly 3 distinct values corresponding one-to-one with the 3 origin IATA codes; closed by the table's geographic scope.",
+      "values": [
+        "John F. Kennedy International Airport",
+        "LaGuardia Airport",
+        "Newark Liberty International Airport"
+      ]
+    },
+    {
+      "column": "origin_municipality",
+      "kind": "accepted_values_subset",
+      "rationale": "Exactly 2 distinct values; JFK and LGA are in New York, EWR in Newark; closed by the fixed origin set.",
+      "values": [
+        "New York",
+        "Newark"
+      ]
+    }
+  ],
+  "stance": "describe",
+  "target_schema": "silver",
+  "target_table": "silver_flights",
+  "usage": "Read at the grain of flight_date, carrier_code, flight_number, origin_airport—one row per flight segment. Approximately 3% of rows have null actual departure/arrival fields (cancelled or incomplete records), ~16% have null aircraft detail fields, and ~2% have null destination reference fields; consumers must handle these nulls when computing punctuality or fleet metrics. The HHMM24 time columns (sched_dep_hhmm, dep_hhmm, arr_hhmm, sched_arr_hhmm) are integers in range 1–2,359 and must be formatted by the consumer as clock times."
+}

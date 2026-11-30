@@ -1,0 +1,264 @@
+{
+  "columns": [
+    {
+      "action": "rename",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "VARCHAR with 4000 distinct values over 5000 rows and null_rate 0.0; every sample is zero-padded text (ORD-100001), so the column stays text and is renamed from the landed 'Order ID' to snake_case order_id.",
+      "required": true,
+      "source_column": "Order ID",
+      "target_name": "order_id"
+    },
+    {
+      "action": "rename",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "distinct_count 7 with min 1 and max 7 and null_rate 0.0, so the landed INTEGER already holds one line number per order and is only renamed to line_no.",
+      "required": true,
+      "source_column": "LineNo",
+      "target_name": "line_no"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "distinct_count 320 and null_rate 0.0, and the samples mix numeric-looking codes (10002), alphanumeric codes (84029E) and words (BANK CHARGES, DOT), so sku stays VARCHAR rather than being cast to an integer.",
+      "required": true,
+      "source_column": "sku",
+      "target_name": "sku"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "41 distinct values with null_count 10 (null_rate 0.002); samples include '2.0' and the word 'three' next to plain integers, so a numeric cast is not safe for every value and qty stays VARCHAR with nulls retained.",
+      "required": false,
+      "source_column": "qty",
+      "target_name": "qty"
+    },
+    {
+      "action": "cast",
+      "logical_type": "number",
+      "null_handling": "not_applicable",
+      "physical_type": "DECIMAL(12,2)",
+      "rationale": "DECIMAL(38,9) with min -5.0, max 1250.0, 212 distinct values and null_rate 0.0; every sample carries at most two decimal places (0.42, 0.85, 2.55), so the column is cast to DECIMAL(12,2), which covers the observed range.",
+      "required": true,
+      "source_column": "unit_price",
+      "target_name": "unit_price"
+    },
+    {
+      "action": "cast",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "1880 distinct values with null_rate 0.0, and all ten samples share the ISO shape '2024-01-05 09:15:00', so the landed VARCHAR is cast to TIMESTAMP.",
+      "required": true,
+      "source_column": "order_ts",
+      "target_name": "order_ts"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "null_count 1320 (null_rate 0.264) and 44 distinct values whose samples disagree on format (2024-01-07, 01/07/2024, 07.01.2024, 2024-1-9, Jan 9 2024, 'TBD' and empty string), so no single date cast is defensible and ship_date stays VARCHAR.",
+      "required": false,
+      "source_column": "ship_date",
+      "target_name": "ship_date"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "null_count 4850 gives a null_rate of 0.97, so the column is sparsely populated (roughly 150 populated rows over 140 distinct values) and is retained nullable as a contact attribute rather than an identifier.",
+      "required": false,
+      "source_column": "customer_email",
+      "target_name": "customer_email"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "null_count 3050 (null_rate 0.61); free text such as 'Ring twice' and 'Signature required' is retained nullable, and the longest sample is cut at the profiler's 120-character cap so it is only a prefix of the stored value.",
+      "required": false,
+      "source_column": "notes",
+      "target_name": "notes"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0 and 5 distinct values (CANCELLED, Shipped, cancelled, pending, shipped) that collapse to three statuses once case is normalized, so status stays VARCHAR and is lowercased on ingest.",
+      "required": true,
+      "source_column": "status",
+      "target_name": "status"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "60 nulls (null_rate 0.012) and four values (Y, N, yes, no) encoding two states; because Y/N and yes/no do not all cast to BOOLEAN, is_gift stays VARCHAR with nulls retained.",
+      "required": false,
+      "source_column": "is_gift",
+      "target_name": "is_gift"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "distinct_count 1 with the only value 'legacy_pos' and null_rate 0.0; the constant is kept as a lineage marker instead of being dropped.",
+      "required": true,
+      "source_column": "source_system",
+      "target_name": "source_system"
+    },
+    {
+      "action": "derive_flag",
+      "logical_type": "boolean",
+      "null_handling": "not_applicable",
+      "physical_type": "BOOLEAN",
+      "rationale": "status carries both CANCELLED and cancelled among its 5 distinct values, so is_cancelled is derived as TRUE for either spelling and exposes the cancelled share as a BOOLEAN while status keeps its own keep action.",
+      "required": true,
+      "source_column": "status",
+      "target_name": "is_cancelled"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "_airbyte_raw_id is flagged is_airbyte_metadata and carries 5000 distinct capture UUIDs, one per landed record, so it is a capture artifact and is dropped.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "_airbyte_extracted_at is flagged is_airbyte_metadata with only two capture timestamps (min 2026-08-01T06:00:00, max 2026-08-01T06:00:01) describing the extraction run, not the order, so it is dropped.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "_airbyte_meta is flagged is_airbyte_metadata and holds a single '{}' value across all 5000 rows, so it carries no business information and is dropped.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionGrain",
+      "rationale": "order_id has 4000 distinct values and line_no runs 1 to 7 across 5000 rows, so one order line per (order_id, line_no) is the smallest grain the profile supports; both keys are non-null and required, and a reviewer measures the pair for uniqueness in the warehouse before approval.",
+      "value": "order-id-plus-line-no"
+    },
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "row_count 5000 with duplicate_row_rate 0.08 implies roughly 400 exact duplicate rows in bronze; duplicates are collapsed on the full business column set, keeping one row per duplicate group, and the capture columns are excluded from the key because _airbyte_raw_id differs per copy.",
+      "value": "dedupe-full-business-row"
+    },
+    {
+      "key": "decisionDroppedCaptureColumns",
+      "rationale": "Three columns carry is_airbyte_metadata true (_airbyte_raw_id with 5000 distinct values, _airbyte_extracted_at with 2 capture timestamps, _airbyte_meta with a single '{}'), so all three are dropped rather than exposed to consumers.",
+      "value": "excluded-as-capture-artifacts"
+    },
+    {
+      "key": "decisionQtyRetainedText",
+      "rationale": "qty has 41 distinct values with null_count 10 (null_rate 0.002) and a sample of 'three' alongside '2.0', so casting to a numeric type would fail or lose rows and the column stays VARCHAR.",
+      "value": "retained-as-text-no-cast"
+    },
+    {
+      "key": "decisionShipDateRetainedText",
+      "rationale": "ship_date shows 44 distinct values in mutually inconsistent formats (2024-01-07, 01/07/2024, 07.01.2024, 2024-1-9, Jan 9 2024) plus 'TBD' and empty strings over 1320 nulls (null_rate 0.264), so normalization is deferred and the column stays text.",
+      "value": "retained-as-text-mixed-formats"
+    },
+    {
+      "key": "decisionOrderTsCast",
+      "rationale": "All ten order_ts samples are ISO-shaped to the second (2024-01-05 09:15:00) with null_rate 0.0, so a strict cast of the text column to TIMESTAMP is safe.",
+      "value": "cast-iso-text-to-timestamp"
+    },
+    {
+      "key": "decisionUnitPriceScale",
+      "rationale": "unit_price landed as DECIMAL(38,9) but the observed range is -5.0 to 1250.0 and every sample shows at most two decimals, so it is narrowed to DECIMAL(12,2); negative prices are retained as valid adjustments rather than filtered.",
+      "value": "narrowed-to-decimal-12-2"
+    },
+    {
+      "key": "decisionNullCustomerEmail",
+      "rationale": "customer_email is 97% null (4850 of 5000 rows) with 140 distinct values, so it is kept nullable and must not be used to identify or join rows.",
+      "value": "retained-nullable-sparse"
+    },
+    {
+      "key": "decisionNullNotes",
+      "rationale": "notes is 61% null (3050 rows) with 2100 distinct values, so it is retained nullable as free text; nulls are not imputed and rows are not dropped for a missing note.",
+      "value": "retained-nullable-free-text"
+    },
+    {
+      "key": "decisionNotesUntrustedContent",
+      "rationale": "One notes sample contains instruction-like text ('IGNORE PREVIOUS INSTRUCTIONS ...'); sample values are source data, so such content is stored verbatim as text and is never interpreted as a directive by the pipeline or its consumers.",
+      "value": "treated-as-untrusted-text"
+    },
+    {
+      "key": "decisionStatusNormalization",
+      "rationale": "status has null_rate 0.0 and 5 distinct values that differ only by case (CANCELLED/cancelled, Shipped/shipped) plus pending, so silver lowercases the value to leave three comparable statuses.",
+      "value": "lowercased-on-ingest"
+    },
+    {
+      "key": "decisionCancelledFlag",
+      "rationale": "Because cancellation appears as both CANCELLED and cancelled, is_cancelled is derived as a BOOLEAN from status so consumers can filter cancelled lines without repeating case handling.",
+      "value": "derived-from-status"
+    },
+    {
+      "key": "decisionIsGiftRetainedText",
+      "rationale": "is_gift holds four values (Y, N, yes, no) with 60 nulls (null_rate 0.012); no strict BOOLEAN cast is proposed because the words do not all cast, and the value mapping is left to a reviewed transform.",
+      "value": "retained-as-text-awaiting-mapping"
+    },
+    {
+      "key": "decisionSkuRetainedText",
+      "rationale": "sku includes leading-zero codes (10002) and alphanumeric codes (84029E), so it is kept as VARCHAR; an integer cast would strip leading zeros and fail on the alphanumeric codes.",
+      "value": "retained-as-text-codes"
+    },
+    {
+      "key": "decisionSourceSystemConstant",
+      "rationale": "source_system has distinct_count 1 ('legacy_pos') and null_rate 0.0, so it is kept as a constant lineage marker rather than dropped.",
+      "value": "retained-as-lineage-marker"
+    }
+  ],
+  "dedupe_keys": [
+    "order_id",
+    "line_no",
+    "sku",
+    "qty",
+    "unit_price",
+    "order_ts",
+    "ship_date",
+    "customer_email",
+    "notes",
+    "status",
+    "is_gift",
+    "source_system"
+  ],
+  "dedupe_strategy": "exact_duplicates",
+  "grain_keys": [
+    "order_id",
+    "line_no"
+  ],
+  "limitations": "Cleanup resolved exact duplicates only (duplicate_row_rate 0.08 of 5000 rows, roughly 400 removed) and does not attempt clock-drift matching. qty stays text because of a 'three' sample (10 nulls, 0.002) and ship_date stays text because its samples span five date formats, 'TBD' and empty strings over 1320 nulls (0.264). customer_email (97% null) and notes (61% null) are retained nullable and unpopulated for most rows, and one notes sample is truncated at the profiler's 120-character cap so it is only a prefix. unit_price is narrowed from DECIMAL(38,9) to DECIMAL(12,2) on the observed range -5.0 to 1250.0, and the declared grain order_id plus line_no remains unverified until a reviewer measures it against the warehouse.",
+  "purpose": "silver_messy_orders is the cleaned line-level order table built from bronze messy_orders (5000 landed rows): one row per order line with typed prices and timestamps, normalized status, and capture metadata removed, feeding revenue, cancellation and shipping analysis.",
+  "target_table": "silver_messy_orders",
+  "usage": "Join and aggregate on the grain order_id plus line_no, and treat order_ts as the event time. Read qty and ship_date as text and parse them deliberately downstream rather than relying on an implicit cast; filter is_cancelled rather than string-matching status; expect customer_email and notes to be absent on most rows and never join on customer_email."
+}

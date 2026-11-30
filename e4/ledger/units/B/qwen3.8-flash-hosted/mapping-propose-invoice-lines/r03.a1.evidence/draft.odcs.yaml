@@ -1,0 +1,126 @@
+# Draft proposed by gold-mapping-proposer v0.1.0 at 2026-11-29T09:28:11.615000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: gold_invoice_lines_mapping
+name: Gold mapping, invoice_lines category
+version: 1.2.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: This mapping declares silver.silver_invoice_lines as the invoice_lines fact category,
+    assigning field roles, time grain, and line identity so the modeling engine can render
+    a gold mapping contract.
+  usage: The proposal is used by deterministic rendering to produce the ODCS contract draft,
+    then schema validation, datacontract lint, and human review before approval; nothing proposed
+    here executes.
+  limitations: The mapping only names fields and declares transactional grain; it does not
+    define a table, view, transformations, filters, quality rules, ownership, or access policy,
+    and consumers must decide how to handle is_cancellation rows, nullable customer_id with
+    null_rate 0.300664, and nullable product_description with null_rate 0.005098.
+schema:
+- name: invoice_lines
+  logicalType: object
+  physicalType: mapping
+  description: Each row represents one product line invoiced at a timestamp, describing the
+    invoice, product, quantity, unit price, customer, country, and cancellation status.
+  entityGroup: invoice_lines
+  sourceTable: silver.silver_invoice_lines
+  timeColumn: invoiced_at
+  timeGrain: minute
+  grain:
+    type: transaction
+    degenerateIdentifiers:
+    - source: derived
+      name: line_identity
+      derivation: canonical-key-v2
+      of:
+      - invoice_id
+      - stock_code
+      - invoiced_at
+  properties:
+  - name: invoice_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Samples like 489434 and 489435 are zero-null invoice identifiers, so this
+      field labels an invoice rather than measuring it.
+  - name: is_cancellation
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    mappingRole: dimension
+    description: The profile's false and true distinct_values show a categorical flag, so
+      this field is a dimension.
+  - name: stock_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Samples like 10002 and 10002R are zero-null product codes, so this field
+      labels an item rather than measuring it.
+  - name: product_description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Samples like 11 PC CERAMIC TEA SET POLKADOT are textual product labels, and
+      null_rate 0.005098 makes this nullable, likely when descriptions are missing.
+  - name: quantity
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: measure
+    description: Samples like -1395 and -1043 and min/max -1395/5184 show a numeric quantity
+      that is added or compared across invoice lines.
+  - name: invoiced_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: time
+    description: Samples like 2009-12-01T07:45:00 and 2009-12-01T07:46:00 timestamp each line
+      event at minute resolution.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(10,2)
+    required: true
+    mappingRole: measure
+    description: Samples like 0.04 and 0.06 and max 1998.49 show a numeric price that can
+      be compared or aggregated across lines.
+  - name: customer_id
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Samples like 12346 and 12349 are integer identifiers stored as numbers, and
+      null_rate 0.300664 indicates customers can be missing, so this field is a nullable dimension.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Samples like Australia and Austria are zero-null textual market labels, so
+      this field is a dimension.
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: gold
+customProperties:
+- property: proposedBy
+  value: gold-mapping-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:e65bee8117b65958b8c4741b43509ece19a581dd1d6bad9a7e1da9b67b0b5fcd
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: propose

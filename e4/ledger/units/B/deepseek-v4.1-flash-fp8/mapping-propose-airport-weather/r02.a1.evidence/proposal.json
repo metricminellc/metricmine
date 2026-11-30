@@ -1,0 +1,170 @@
+{
+  "aggregations": [],
+  "category_description": "One row of this fact is a single weather observation for one airport at one UTC hour: the airport identified by airport_code, timestamped by observed_hour_utc, carrying that hour's temperature, dew point, humidity, wind, precipitation, pressure and visibility readings together with the station attributes (name, municipality, elevation, longest runway) and the local date and hour the hour maps to.",
+  "category_name": "airport_weather_observations",
+  "degenerate_identifiers": [
+    {
+      "name": "weather_observation_identity",
+      "of": [
+        "airport_code",
+        "observed_hour_utc"
+      ],
+      "source": "derived"
+    }
+  ],
+  "entity_group": "airport_weather_observations",
+  "fields": [
+    {
+      "description": "Three-letter airport code identifying the station each observation belongs to, with three distinct values (EWR, JFK, LGA) and no nulls, and part of the declared line identity.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "airport_code",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "UTC timestamp of the observation, non-null across all rows with samples at exact hourly steps (2013-01-01T06:00:00 through 2013-01-01T15:00:00) and 4341 distinct values spanning 2013-01-01T06:00:00 to 2013-07-01T03:00:00; this is the event time of the fact.",
+      "logical_type": "date",
+      "mapping_role": "time",
+      "name": "observed_hour_utc",
+      "physical_type": "TIMESTAMP",
+      "required": true
+    },
+    {
+      "description": "Local calendar date of the observation, non-null with 181 distinct values from 2013-01-01 to 2013-06-30, used to group observations by local day rather than by the UTC event time.",
+      "logical_type": "date",
+      "mapping_role": "dimension",
+      "name": "observed_date_local",
+      "physical_type": "DATE",
+      "required": true
+    },
+    {
+      "description": "Local hour of day as an integer with 24 distinct values from 0 to 23 and no nulls, a label for the hour within the local day rather than an additive quantity.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "observed_hour_local",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Air temperature in degrees Fahrenheit, non-null with 130 distinct values ranging 10.94 to 93.92 (samples 10.94, 14.0, 19.04), a quantity that is compared and averaged across observations.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "temp_f",
+      "physical_type": "DOUBLE",
+      "required": true
+    },
+    {
+      "description": "Dew point in degrees Fahrenheit, non-null with 119 distinct values ranging -9.94 to 73.94 (samples -9.94, -5.98, -0.94), a comparable measure.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "dewpoint_f",
+      "physical_type": "DOUBLE",
+      "required": true
+    },
+    {
+      "description": "Relative humidity as a percentage, non-null with 2178 distinct values ranging 12.74 to 100.0 (samples 12.74, 13.0, 15.47), a comparable measure.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "humidity_pct",
+      "physical_type": "DOUBLE",
+      "required": true
+    },
+    {
+      "description": "Wind direction in degrees with 37 distinct values from 0 to 360 (samples 0, 10, 20), nullable with 219 nulls at a 0.016828 null rate; a directional label that is not additive, so it is a dimension rather than a measure.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "wind_dir_degrees",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Wind speed in miles per hour with 36 distinct values from 0.0 to 1048.36058 (samples 0.0, 3.45234, 12.65858), nullable with only 2 nulls at a 0.000154 null rate, a comparable measure.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "wind_speed_mph",
+      "physical_type": "DOUBLE",
+      "required": false
+    },
+    {
+      "description": "Wind gust speed in miles per hour with 35 distinct values from 16.11092 to 62.14212 (samples 16.11092, 20.71404), nullable with 9702 nulls at a 0.745505 null rate, so most observations carry no gust value; a comparable measure where present.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "wind_gust_mph",
+      "physical_type": "DOUBLE",
+      "required": false
+    },
+    {
+      "description": "Precipitation in inches, non-null with 50 distinct values from 0.0 to 1.06 (samples 0.0, 0.01, 0.09), an additive measure across observations.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "precip_inches",
+      "physical_type": "DOUBLE",
+      "required": true
+    },
+    {
+      "description": "Atmospheric pressure in millibars with 430 distinct values from 983.8 to 1038.4 (samples 983.8, 985.7, 992.1), nullable with 1496 nulls at a 0.114953 null rate, a comparable measure.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "pressure_mb",
+      "physical_type": "DOUBLE",
+      "required": false
+    },
+    {
+      "description": "Visibility in miles, non-null with 20 discrete values from 0.0 to 10.0 (0.0, 0.06, 0.25, 0.5, 10.0), a comparable measure despite the coarse value set.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "visibility_miles",
+      "physical_type": "DOUBLE",
+      "required": true
+    },
+    {
+      "description": "Full airport name with three distinct values (John F. Kennedy International Airport, LaGuardia Airport, Newark Liberty International Airport) and no nulls, a descriptive station dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "airport_name",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Municipality the airport sits in, with two distinct values (New York, Newark) and no nulls, a descriptive station dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "airport_municipality",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Airport elevation in feet with three distinct values (13, 18, 21) and no nulls, a numeric attribute labelling the station rather than a quantity measured per observation, so a dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "airport_elevation_ft",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Longest runway length in feet with three distinct values (7002, 11000, 14511) and no nulls, a numeric station attribute that labels rather than measures, so a dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "airport_longest_runway_ft",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Ingestion capture timestamp with three distinct values between 2026-09-02T23:26:11 and 2026-09-02T23:26:13 and no nulls, recording when the feed was captured rather than when the weather occurred, so it is a dimension and not the event time.",
+      "logical_type": "date",
+      "mapping_role": "dimension",
+      "name": "captured_at",
+      "physical_type": "TIMESTAMP",
+      "required": true
+    }
+  ],
+  "grain_rationale": "One source row is one weather observation for one airport at one hour, so the category is a transaction grain. The profile reports row_count 13014 and duplicate_row_rate 0.0, so the source carries no exact duplicate rows and the identity tuple has nothing extra to absorb. No single column is unique on its own: observed_hour_utc has distinct_count 4341 and airport_code has distinct_count 3, both far below 13014, so a column identifier is not available and the derived identifier weather_observation_identity over (airport_code, observed_hour_utc) is declared instead; 3 airports times 4341 hours gives 13023 possible slots against 13014 rows, consistent with a small number of airport-hours not being reported. The time grain is hour because every observed_hour_utc sample lands on an exact hour boundary (2013-01-01T06:00:00, 07:00:00, 08:00:00 and so on), so the finest unit the samples actually resolve is the hour, not the minute.",
+  "grain_type": "transaction",
+  "limitations": "The mapping deliberately does not filter, transform or derive anything beyond the declared identity key, so excluding rows with sparse readings is left to consumers: wind_gust_mph is null in 9702 rows (0.745505 null rate), pressure_mb in 1496 rows (0.114953) and wind_dir_degrees in 219 rows (0.016828), and each is marked not required so downstream models can decide. captured_at is mapped as a dimension because its three values all fall within 2026-09-02T23:26:11 to 23:26:13 and therefore record feed ingestion, not event time; observed_date_local and observed_hour_local describe the local calendar view and are not the event timestamp. The mapping also carries no quality rules, severities, ownership, tags or access policies, since a mapping contract holds none of them.",
+  "purpose": "This mapping declares how silver.silver_airport_weather enters the gold unified event star as the airport_weather_observations category: which column timestamps the event and at what grain, that the grain is one row per airport-hour identified by the derived key weather_observation_identity over (airport_code, observed_hour_utc), and which columns act as dimensions and which as measures. It is consumed by the deterministic modeling engine, which renders the gold models from the approved contract; the proposal itself is the only artifact the proposer emits and nothing in it executes.",
+  "source_table": "silver.silver_airport_weather",
+  "time_column": "observed_hour_utc",
+  "time_grain": "hour",
+  "usage": "The mapping is rendered into an ODCS mapping contract draft by deterministic code, validated against the frozen mapping-contract schema, checked by a validator for groundedness, single time field, grain consistency and reserved name spaces, and gated by datacontract lint before a human reviews and edits the draft. Only the approved contract is handed to the modeling engine as an input, and reviewers may amend any declared role, grain or description before approval."
+}

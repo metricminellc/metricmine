@@ -1,0 +1,160 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T05:05:32.881000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_order_lines
+name: Silver order lines
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver order-line fact for fulfillment and reporting from bronze.messy_orders,
+    cleaned to one row per order and line number.
+  usage: Use order_id and line_no as the grain; read is_cancelled with raw status because
+    status casing is mixed; treat customer_email and notes nulls as sparse retained values.
+  limitations: Mixed-format qty, ship_date, status, and notes are kept as text; no nulls are
+    imputed; duplicate removal assumes exact business-column duplicates and notes may contain
+    untrusted truncated text.
+schema:
+- name: silver_order_lines
+  physicalName: silver_order_lines
+  logicalType: object
+  physicalType: table
+  description: Silver order-line fact for fulfillment and reporting from bronze.messy_orders,
+    cleaned to one row per order and line number.
+  properties:
+  - name: order_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: null_count 0 and null_rate 0.0 with distinct_count 4000; samples are ORD-100001
+      etc, so keep as required order identifier.
+  - name: line_no
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: null_count 0 and null_rate 0.0 with distinct_count 7 and values 1-7; keep
+      as integer line number.
+  - name: sku
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_count 0 and null_rate 0.0 with distinct_count 320; samples include 10002
+      and 84029E, so keep code as text.
+  - name: qty
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 10 and null_rate 0.002; samples include -3, 2.0, and three, so
+      keep mixed quantity as text.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: null_count 0 and null_rate 0.0 with min -5.0, max 1250.0, distinct_count
+      212; retain numeric price.
+  - name: order_ts
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: null_count 0 and null_rate 0.0 with samples like 2024-01-05 09:15:00, so
+      ISO-shaped text supports TIMESTAMP.
+  - name: ship_date
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 1320 and null_rate 0.264; samples include 01/07/2024, 2024-1-9,
+      Jan 9 2024, and TBD, so keep mixed date text.
+  - name: customer_email
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 4850 and null_rate 0.97; retain sparse customer_email values without
+      imputation.
+  - name: notes
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 3050 and null_rate 0.61; samples include truncated text and instruction-like
+      text, so retain as untrusted free text.
+  - name: status
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_count 0 and null_rate 0.0 with distinct_values CANCELLED, Shipped, cancelled,
+      pending, shipped; keep raw status.
+  - name: is_gift
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: false
+    description: null_count 60 and null_rate 0.012 with distinct_values Y, N, no, yes; cast
+      to boolean while retaining nulls.
+  - name: source_system
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_count 0 and null_rate 0.0 with distinct_count 1 value legacy_pos; retain
+      source lineage.
+  - name: is_cancelled
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: status null_rate 0 and distinct_values include CANCELLED and cancelled; derive
+      a cancelled flag while raw status remains.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (order_id, line_no) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT order_id, line_no
+        FROM silver.silver_order_lines
+        GROUP BY order_id, line_no
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:d1da76a822e52f615a30282b009dcd11643e0c6a9a98c3ff0dcaaa057b946286
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: remove-exact-duplicate-rows
+- property: decisionAirbyteMetadata
+  value: dropped-capture-columns
+- property: decisionGrain
+  value: order-id-plus-line-number
+- property: decisionSparseNulls
+  value: retained-nullable
+- property: decisionMixedTextFields
+  value: kept-as-text
+- property: decisionSupportedCasts
+  value: cast-evidence-backed
+- property: decisionFlaggedRecordKind
+  value: derive-cancelled-flag

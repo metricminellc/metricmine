@@ -1,0 +1,210 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T05:17:47.636000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_airports
+name: Silver ourairports airports
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: This silver table is a cleaned airport dimension for the bronze ourairports_airports
+    feed, preserving one row per source airport id, normalizing the id type, adding a boolean
+    scheduled-service flag, and retaining business attributes for geographic, network, and
+    search-style analytics.
+  usage: Join consumers should use id as the declared grain and rely on required core fields
+    such as ident, type, name, latitude_deg, longitude_deg, continent, iso_country, iso_region,
+    and iata_code. Treat scheduled_service and has_scheduled_service as the original and derived
+    indicators of commercial service, and expect optional identifiers, links, municipality,
+    and keywords to contain nulls.
+  limitations: The cleanup did not impute values or remove rows for nulls; fields such as
+    local_code null_rate=0.636635, home_link null_rate=0.749034, keywords null_rate=0.679585,
+    and elevation_ft null_rate=0.036988 remain sparse. No exact duplicate handling was needed
+    because duplicate_row_rate=0.0 across row_count=9057, and Airbyte capture metadata was
+    excluded because it is marked is_airbyte_metadata=true.
+schema:
+- name: silver_ourairports_airports
+  physicalName: silver_ourairports_airports
+  logicalType: object
+  physicalType: table
+  description: This silver table is a cleaned airport dimension for the bronze ourairports_airports
+    feed, preserving one row per source airport id, normalizing the id type, adding a boolean
+    scheduled-service flag, and retaining business attributes for geographic, network, and
+    search-style analytics.
+  properties:
+  - name: id
+    logicalType: integer
+    physicalType: BIGINT
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: null_count=0 and distinct_count=9057 show full, unique population, and sample_values
+      such as 10309, 1058, and 111 are integral text suitable for BIGINT.
+  - name: ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate=0.0 and distinct_count=9057 show fully populated identifiers, and
+      sample_values such as 03N, 07FA, and 0CO2 should remain text.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count=5 with distinct_values heliport, large_airport, medium_airport,
+      seaplane_base, and small_airport and null_rate=0.0 show a controlled text vocabulary.
+  - name: name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate=0.0 and distinct_count=9006 show a mostly unique text label, with
+      sample_values such as 28 de Noviembre Airport and Aalborg Airport.
+  - name: latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: null_rate=0.0, min=-79.777778, max=82.517263, and sample_values such as -54.8433
+      show signed fractional coordinates that need decimal precision.
+  - name: longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: null_rate=0.0, min=-179.876999, max=179.9757, and sample_values such as -179.876999
+      show signed fractional coordinates that need decimal precision.
+  - name: elevation_ft
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: null_rate=0.036988, null_count=335, distinct_count=2863, min=-1266.0, and
+      max=14472.0 show a sparse but numeric elevation field with fractional decimal precision
+      available.
+  - name: continent
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count=7 with distinct_values AF, AN, AS, EU, NA, OC, and SA and
+      null_rate=0.0 show a required two-letter continent vocabulary.
+  - name: iso_country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate=0.0 and distinct_count=239 show a fully populated country code
+      field, with sample_values such as AD, AE, and AF.
+  - name: iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate=0.0 and distinct_count=2169 show a fully populated region code
+      field, with sample_values such as AD-08, AE-AZ, and AE-DU.
+  - name: municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate=0.039748, null_count=360, distinct_count=8049, and sample_values
+      such as Aachen and Aalborg show a mostly populated locality field with retained nulls.
+  - name: scheduled_service
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate=0.0 and distinct_count=2 with distinct_values no and yes show a
+      required original text flag field.
+  - name: has_scheduled_service
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: scheduled_service has null_rate=0.0 and distinct_values no and yes, so it
+      supports a required boolean flag without null imputation.
+  - name: icao_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate=0.136579, null_count=1237, distinct_count=7820, and sample_values
+      such as AGAF and AGAR show an optional code field with retained nulls.
+  - name: iata_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate=0.0 and distinct_count=9057 show full population, with sample_values
+      such as AAA, AAB, and AAC.
+  - name: gps_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate=0.053881, null_count=488, distinct_count=8569, and sample_values
+      such as 03N and 05AA show an optional identifier field with retained nulls.
+  - name: local_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate=0.636635, null_count=5766, distinct_count=3193, and sample_values
+      such as 00C and 00F show that local_code is sparsely populated and should remain nullable.
+  - name: home_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate=0.749034, null_count=6784, distinct_count=2272, and sample_values
+      such as http://GillespieField.com/ show that home_link is sparsely populated and should
+      remain nullable.
+  - name: wikipedia_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate=0.130838, null_count=1185, distinct_count=7870, and sample_values
+      such as http://de.wikipedia.org/wiki/Albertus_Airport show an optional reference field
+      with retained nulls.
+  - name: keywords
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate=0.679585, null_count=6155, distinct_count=2883, and sample_values
+      such as 06AZ and 08AK show that keywords is sparsely populated and should remain nullable.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT id
+        FROM silver.silver_ourairports_airports
+        GROUP BY id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:113a01272f19c485ada9b62583be7449fbfd55b60fb304b18139a17614cf0ec2
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-observed
+- property: decisionGrain
+  value: unique-bigint-id
+- property: decisionDroppedAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionStrictCast
+  value: id-only-bigint-cast
+- property: decisionDerivedFlags
+  value: yes-no-scheduled-service-flag
+- property: decisionSparseNulls
+  value: retained-nullable

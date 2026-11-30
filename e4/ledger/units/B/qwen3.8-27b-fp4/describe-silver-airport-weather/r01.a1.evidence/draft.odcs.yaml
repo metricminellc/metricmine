@@ -1,0 +1,235 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T05:13:02.157000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_airport_weather
+name: Silver airport weather
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Hourly weather observations for three New York City airports (EWR, JFK, LGA) spanning
+    January 2013 through July 2013, recording temperature, dew point, humidity, wind direction/speed/gust,
+    precipitation, pressure, and visibility, with denormalized airport reference attributes
+    on each row.
+  usage: Read one row per airport per observation hour at the grain of (airport_code, observed_hour_utc).
+    Use observed_date_local and observed_hour_local for local-time grouping. Handle nullable
+    wind_gust_mph (74.5% null), pressure_mb (11.5% null), wind_dir_degrees (1.7% null), and
+    wind_speed_mph (0.015% null). The captured_at column is a pipeline extraction timestamp,
+    not the observation time.
+  limitations: The grain is proposed but not yet confirmed by deterministic warehouse measurement;
+    the 9-row gap between the 13023 expected (3×4341) combinations and 13014 actual rows suggests
+    a small number of hour-airport slots with no recorded observation. The wind_speed_mph
+    maximum of 1048.36 mph is likely a source-data anomaly. The captured_at column (three
+    distinct 2026 timestamps) is pipeline extraction metadata rather than domain data. Airport
+    reference attributes are denormalized per row and would ideally be factored into a separate
+    reference table in a redesign; this contract describes the table as it exists without
+    restructuring.
+schema:
+- name: silver_airport_weather
+  physicalName: silver_airport_weather
+  logicalType: object
+  physicalType: table
+  description: 'One row per distinct (airport_code, observed_hour_utc). The 2 grain columns
+    are flagged primaryKey so sync generates the composite uniqueness test; that generated
+    test is warn-severity by tool design at datacontract-cli 1.0.12, and the error-severity
+    grain rule below is the enforcing twin (rule 5: uniqueness as a test, never a trusted
+    constraint).'
+  dataGranularityDescription: One row per distinct (airport_code, observed_hour_utc).
+  properties:
+  - name: airport_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: IATA code identifying which of the three New York City airports produced
+      the observation (EWR, JFK, or LGA).
+    quality:
+    - type: sql
+      description: airport_code is never null
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE airport_code IS NULL
+      mustBe: 0
+    - type: sql
+      description: airport_code stays inside the accepted value set
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE airport_code NOT IN ('EWR', 'JFK', 'LGA')
+      mustBe: 0
+  - name: observed_hour_utc
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: The UTC timestamp of the hourly weather observation, spanning 2013-01-01T06:00:00
+      through 2013-07-01T03:00:00.
+    quality:
+    - type: sql
+      description: observed_hour_utc is never null
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE observed_hour_utc IS NULL
+      mustBe: 0
+  - name: observed_date_local
+    logicalType: date
+    physicalType: DATE
+    required: true
+    description: The local-calendar date of the observation, derived from the UTC timestamp
+      adjusted to the airport's timezone.
+  - name: observed_hour_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: The hour-of-day (0–23) in the airport's local timezone, providing a quick
+      local-time key for analysis.
+  - name: temp_f
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    description: Air temperature in degrees Fahrenheit at the time of observation.
+  - name: dewpoint_f
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    description: Dew point temperature in degrees Fahrenheit, indicating atmospheric moisture
+      content.
+  - name: humidity_pct
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    description: Relative humidity as a percentage (0–100).
+  - name: wind_dir_degrees
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Wind direction in degrees from north (0–360), measured at the airport anemometer.
+  - name: wind_speed_mph
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: Sustained wind speed in miles per hour.
+    quality:
+    - type: sql
+      description: wind_speed_mph is never negative
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE wind_speed_mph < 0
+      mustBe: 0
+  - name: wind_gust_mph
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: Peak wind gust speed in miles per hour; null when no gust exceeded the reporting
+      threshold.
+  - name: precip_inches
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    description: Precipitation amount in inches for the hour, zero when no measurable rain
+      fell.
+    quality:
+    - type: sql
+      description: precip_inches is never negative
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE precip_inches < 0
+      mustBe: 0
+  - name: pressure_mb
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: Station pressure in millibars, measured at the airport's elevation.
+  - name: visibility_miles
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    description: Meteorological visibility in miles as reported in the observation.
+    quality:
+    - type: sql
+      description: visibility_miles is never negative
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_airport_weather WHERE visibility_miles < 0
+      mustBe: 0
+  - name: airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Full official name of the airport, denormalized from a reference source for
+      each observation row.
+  - name: airport_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Municipality in which the airport is located, denormalized per observation
+      row.
+  - name: airport_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Elevation of the airfield in feet above sea level, denormalized per observation
+      row.
+  - name: airport_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Length of the longest runway at the airport in feet, denormalized per observation
+      row.
+  - name: captured_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: Pipeline extraction timestamp recording when the row was ingested into the
+      warehouse, not the observation time.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (airport_code, observed_hour_utc) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT airport_code, observed_hour_utc
+        FROM silver.silver_airport_weather
+        GROUP BY airport_code, observed_hour_utc
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:70cb304edcaa97a18aa7411d2ed8b68a860627c53342343a78b87fa306345567
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: describe
+- property: decisionGrainKeys
+  value: airport_code-and-observed-hour-utc
+- property: decisionSparseColumns
+  value: wind-gust-74pct-null-retain-nullable
+- property: decisionDenormalizedReferenceColumns
+  value: airport-attributes-per-row
+- property: decisionCapturedAt
+  value: pipeline-extraction-timestamp
+- property: grain
+  value: airport_code, observed_hour_utc

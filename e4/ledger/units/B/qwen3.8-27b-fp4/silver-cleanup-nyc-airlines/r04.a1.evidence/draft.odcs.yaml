@@ -1,0 +1,91 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T11:18:52.051000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_airlines
+name: Silver nyc airlines
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Dimension table of US domestic airlines keyed by DOT carrier code, providing the
+    full legal name for each of the 16 carriers in the NYC flights domain. Feeds left-joins
+    from flight fact tables that carry a carrier code.
+  usage: Join on the two-letter carrier code (e.g. 'DL' → 'Delta Air Lines Inc.') to enrich
+    any fact or event table that stores a carrier. The table is small and stable; no date
+    filtering or null-guards are required for normal joins. Consumers should reference name
+    for display and carrier for keying.
+  limitations: The three Airbyte capture columns (_airbyte_raw_id, _airbyte_extracted_at,
+    _airbyte_meta) were dropped as tooling artifacts; freshness of the reference data is therefore
+    not tracked in silver. The table contains exactly 16 rows with 0.0 duplicate rate and
+    0.0 null rate in both business columns, so no sparsely populated or nullable fields remain
+    to caveat.
+schema:
+- name: silver_nyc_airlines
+  physicalName: silver_nyc_airlines
+  logicalType: object
+  physicalType: table
+  description: Dimension table of US domestic airlines keyed by DOT carrier code, providing
+    the full legal name for each of the 16 carriers in the NYC flights domain. Feeds left-joins
+    from flight fact tables that carry a carrier code.
+  properties:
+  - name: carrier
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: DOT two-letter carrier codes (e.g. 'DL', 'UA'); 16 distinct values across
+      16 rows with null_rate 0.0, so every row carries a unique, non-null code that serves
+      as the business key.
+  - name: name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Full legal airline name (e.g. 'Delta Air Lines Inc.'); 16 distinct values
+      across 16 rows with null_rate 0.0, one-to-one with the carrier code.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (carrier) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT carrier
+        FROM silver.silver_nyc_airlines
+        GROUP BY carrier
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:563ce524575653bb56c6486fca096627efd990b3d17b0b48912886100b1cda22
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionGrain
+  value: carrier-code
+- property: decisionNoDuplicates
+  value: no-exact-duplicates
+- property: decisionDroppedAirbyteColumns
+  value: excluded-as-capture-artifacts

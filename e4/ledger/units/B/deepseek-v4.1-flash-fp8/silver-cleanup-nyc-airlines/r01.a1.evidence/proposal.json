@@ -1,0 +1,95 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Two-character airline code with 16 distinct values across the profile's 16 rows and null_rate 0.0 (null_count 0); samples such as \"9E\", \"AA\", \"AS\" and \"VX\" are fixed-width alphanumeric text, so the landed VARCHAR is kept unchanged.",
+      "required": true,
+      "source_column": "carrier",
+      "target_name": "carrier"
+    },
+    {
+      "action": "rename",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Full carrier name with 16 distinct values over 16 rows and null_rate 0.0, sampled as \"Delta Air Lines Inc.\", \"Southwest Airlines Co.\" and \"Virgin America\"; renamed to carrier_name because a bare \"name\" column is ambiguous to silver consumers reading it alongside carrier.",
+      "required": true,
+      "source_column": "name",
+      "target_name": "carrier_name"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Carries is_airbyte_metadata true with 16 distinct UUID-shaped values (null_rate 0.0), so it is a capture-tool identifier rather than a business attribute and is dropped.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Carries is_airbyte_metadata true and holds a single repeated extraction timestamp (distinct_count 1, min and max both \"2026-09-02T23:26:17\", null_rate 0.0), making it a load artifact that is dropped.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "Carries is_airbyte_metadata true with distinct_count 1 and the sole distinct value \"{}\" (null_rate 0.0), an empty capture-tool envelope that is dropped.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "The profile reports row_count 16 with duplicate_row_rate 0.0, and carrier and carrier_name each show 16 distinct values over those 16 rows, so no exact duplicate rows exist in bronze and no dedupe step is proposed.",
+      "value": "none-detected-no-dedupe"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "carrier is a 16-distinct code over 16 rows with null_rate 0.0 and is the narrowest business identifier of one airline row; carrier_name is also 16-distinct but is the descriptive label, so the grain is declared on carrier alone and must be re-measured against the warehouse before approval.",
+      "value": "carrier-code-identifies-one-airline"
+    },
+    {
+      "key": "decisionCaptureArtifacts",
+      "rationale": "All three _airbyte_* columns carry is_airbyte_metadata true and only record capture mechanics (one raw id per row, one repeated extraction timestamp, an empty meta object), so none of them survive into silver.",
+      "value": "dropped-as-capture-artifacts"
+    },
+    {
+      "key": "decisionCarrierNameRename",
+      "rationale": "The landed column name \"name\" has 16 distinct values but no subject of its own, so it is renamed carrier_name to pair explicitly with the carrier code grain key.",
+      "value": "name-renamed-to-carrier-name"
+    },
+    {
+      "key": "decisionNullHandling",
+      "rationale": "Every retained column reports null_rate 0.0 with null_count 0 over 16 rows, so both silver columns are required with no null handling needed and nothing is imputed.",
+      "value": "all-retained-columns-required"
+    },
+    {
+      "key": "decisionStrictCasts",
+      "rationale": "Both retained columns landed as VARCHAR and their values are airline codes and airline names, so no sample supports a cast and both are kept as text.",
+      "value": "no-casts-applied"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "carrier"
+  ],
+  "limitations": "Cleanup only drops the three Airbyte capture columns and renames name to carrier_name; no casts, standardization, or recoding of carrier codes was proposed. The grain was checked only against this 16-row profile (distinct_count 16 for both retained columns, duplicate_row_rate 0.0) and must be re-measured on the full warehouse table, and the reference list itself carries no currency or effective-date columns, so historical carrier changes cannot be tracked from silver.",
+  "purpose": "Silver dimension table of the 16 airlines in the NYC airline reference feed, one row per carrier code, pairing the two-character carrier code with its full carrier name for joining to flight and on-time performance facts.",
+  "target_table": "silver_nyc_airlines",
+  "usage": "Join to flight-level tables on carrier, or look up the human-readable label through carrier_name. Both columns are required and null-free, so no filtering or null handling is needed by consumers; rows arrive already unique on carrier, so a join will not fan out."
+}

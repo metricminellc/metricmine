@@ -1,0 +1,232 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T04:24:33.543000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_airports
+name: Silver ourairports airports
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'Silver airport reference table for the OurAirports dataset: one row per airport,
+    heliport, seaplane base and similar facility, carrying its identifiers, classification,
+    coordinates, elevation, administrative location and reference links. It feeds the airport
+    dimension that route, flight and network analysis joins against.'
+  usage: Join on ident, the declared grain, rather than on name, which distinct_count 9006
+    shows is not unique. scheduled_service is a real boolean after cleanup, so filter with
+    IS TRUE when only scheduled-service airports are wanted; elevation_ft, municipality, icao_code,
+    gps_code, local_code, home_link, wikipedia_link and keywords are nullable, and a null
+    means unknown or unassigned, never zero or empty. Treat the sparse link and keyword columns
+    as optional enrichment and filter them deliberately rather than coalescing them.
+  limitations: Cleanup drops the three Airbyte capture columns and performs no deduplication
+    because duplicate_row_rate is 0.0 across 9057 bronze rows. Nulls are retained rather than
+    imputed, including municipality at 0.039748, gps_code at 0.053881, wikipedia_link at 0.130838,
+    icao_code at 0.136579, local_code at 0.636635, keywords at 0.679585 and home_link at 0.749034;
+    the strict casts on id and elevation_ft will fail rather than silently coerce if the warehouse
+    holds non-conforming values. Coordinates are narrowed to six decimal places, which matches
+    every sample but is a precision decision a reviewer should confirm. iata_code shows null_rate
+    0.0 and distinct_count 9057, which is unlike a sparsely assigned IATA code, so that cardinality
+    should be checked against the warehouse before the required flag is trusted. No sample
+    hit the profiler's 120-character string cap, so truncation does not affect this profile.
+schema:
+- name: silver_ourairports_airports
+  physicalName: silver_ourairports_airports
+  logicalType: object
+  physicalType: table
+  description: 'Silver airport reference table for the OurAirports dataset: one row per airport,
+    heliport, seaplane base and similar facility, carrying its identifiers, classification,
+    coordinates, elevation, administrative location and reference links. It feeds the airport
+    dimension that route, flight and network analysis joins against.'
+  properties:
+  - name: id
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Landed as VARCHAR, but all ten sampled values are unsigned integer strings
+      from 111 to 10905 with null_rate 0.0, so a strict cast to INTEGER is supported by the
+      evidence. distinct_count 9057 equals row_count 9057.
+  - name: ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: distinct_count 9057 equals row_count 9057 with null_rate 0.0, so ident identifies
+      exactly one airport per row. It stays VARCHAR because the codes are alphanumeric (03N,
+      07FA, 19AK, 0CO2).
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Only five values exist (heliport, large_airport, medium_airport, seaplane_base,
+      small_airport) with null_rate 0.0, so the classification stays a required VARCHAR domain
+      rather than a cast to an enum.
+  - name: name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 makes the airport name required. distinct_count 9006 against
+      row_count 9057 shows a handful of airports share a name, so name is descriptive only
+      and never a key.
+  - name: latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(9,6)
+    required: true
+    description: Values run from min -79.777778 to max 82.517263 with null_rate 0.0, and every
+      sample carries at most six fractional digits (-62.191026, -53.7777). The landed DECIMAL(38,9)
+      therefore narrows to DECIMAL(9,6) without losing recorded precision.
+  - name: longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(9,6)
+    required: true
+    description: min -179.876999 and max 179.9757 both fit DECIMAL(9,6), and all ten samples
+      stop at six fractional digits with null_rate 0.0. The DECIMAL(38,9) landing type narrows
+      accordingly.
+  - name: elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: null_count 335 (null_rate 0.036988) is retained as null, never imputed as
+      zero. Every sampled value is integral (-1266.0, -210.0, -70.0) inside the profiled range
+      -1266 to 14472, so DECIMAL(38,9) casts strictly to INTEGER.
+  - name: continent
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Seven fully enumerated continent codes (AF, AN, AS, EU, NA, OC, SA) with
+      null_rate 0.0 keep this a required two-letter VARCHAR. The distinct list is complete,
+      so no unseen token needs handling.
+  - name: iso_country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 239 distinct country codes with null_rate 0.0 make this a required VARCHAR
+      reference at country granularity. Two-letter samples such as AD, AE and AF confirm the
+      ISO shape.
+  - name: iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 2169 distinct subnational region codes (AD-08, AE-AZ, AF-BAL) with null_rate
+      0.0 keep this required VARCHAR. The values embed the country prefix as text, so no split
+      is proposed in silver.
+  - name: municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 360 (null_rate 0.039748) is retained rather than imputed. distinct_count
+      8049 across the 8697 populated rows keeps this free-text VARCHAR optional.
+  - name: scheduled_service
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: The column carries exactly two distinct values, no and yes, with null_rate
+      0.0, so it casts to BOOLEAN with yes -> true and no -> false. No third token appears
+      in the profile.
+  - name: icao_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 1237 (null_rate 0.136579) is retained nullable because not every
+      airport is assigned an ICAO code. The four-character uppercase samples (AGAF, AGAR,
+      AGEV) keep it a VARCHAR code.
+  - name: iata_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 with distinct_count 9057 equal to row_count makes this a required
+      VARCHAR in the profile. The three-letter uppercase samples (AAA, AAB, AAK) fix it as
+      a text code, not a numeric one.
+  - name: gps_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 488 (null_rate 0.053881) is retained nullable. Samples mix three-
+      and four-character codes (03N, 05AA, 0AK), so the column stays VARCHAR and is not folded
+      into icao_code.
+  - name: local_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 'Sparsely populated: null_count 5766 gives null_rate 0.636635, so the column
+      is retained nullable rather than dropped. Its 3193 distinct regional identifiers (00C,
+      0AA1, 03N) overlap gps_code and stay separate text.'
+  - name: home_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 6784 (null_rate 0.749034) makes this the sparsest of the link
+      columns and it is retained nullable. Values are free-form http URLs, kept as VARCHAR
+      with no URL parsing in silver.
+  - name: wikipedia_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 1185 (null_rate 0.130838) is retained nullable. Samples are Wikipedia
+      URLs across language editions (de, en, fr, id), kept as VARCHAR text.
+  - name: keywords
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 6155 (null_rate 0.679585) leaves this sparsely populated with
+      2883 distinct values. Samples are comma-separated and sometimes quoted free text, so
+      it stays nullable VARCHAR and is not split in silver.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (ident) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT ident
+        FROM silver.silver_ourairports_airports
+        GROUP BY ident
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:113a01272f19c485ada9b62583be7449fbfd55b60fb304b18139a17614cf0ec2
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-zero-duplicate-rate
+- property: decisionGrain
+  value: ident-airport-code
+- property: decisionCaptureArtifacts
+  value: excluded-as-capture-artifacts
+- property: decisionIdCast
+  value: strict-varchar-to-integer
+- property: decisionElevationCast
+  value: strict-decimal-to-integer
+- property: decisionCoordinatePrecision
+  value: narrowed-to-six-decimals
+- property: decisionScheduledServiceBoolean
+  value: yes-no-mapped-to-boolean
+- property: decisionSparseColumns
+  value: retained-nullable
+- property: decisionNullCodes
+  value: retained-nullable
+- property: decisionTruncation
+  value: no-truncation-observed

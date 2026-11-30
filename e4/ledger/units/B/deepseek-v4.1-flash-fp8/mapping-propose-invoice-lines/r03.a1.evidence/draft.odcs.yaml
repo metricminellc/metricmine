@@ -1,0 +1,146 @@
+# Draft proposed by gold-mapping-proposer v0.1.0 at 2026-11-29T09:47:22.981000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: gold_invoice_lines_mapping
+name: Gold mapping, invoice_lines category
+version: 1.2.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'This mapping declares how silver.silver_invoice_lines enters the gold unified
+    event star as the invoice_lines fact category: its transaction grain keyed by the derived
+    line_identity over invoice_id, stock_code, quantity and unit_price, its minute-grain time
+    axis on invoiced_at, and the role and nullability of each profiled column. The deterministic
+    modeling engine is the consumer; it renders the gold models from this contract, and no
+    step of the proposal executes a query.'
+  usage: The contract is rendered to an ODCS mapping draft, validated against the frozen mapping-contract
+    schema and checked by the validator and datacontract lint, then reviewed and edited by
+    a human before approval; only an approved contract is passed to the modeling engine, which
+    uses the declared grain, time column and roles to build the gold fact for this category.
+  limitations: 'The mapping does not filter rows: lines flagged by is_cancellation and the
+    negative quantity samples (min -1395) are mapped as they arrive, so excluding cancellations
+    or returns is left to consumers. It does not impute customer_id, which is null on 13446
+    rows (null_rate 0.300664), nor product_description, null on 228 rows (null_rate 0.005098).
+    It declares no currency, so unit_price amounts carry no currency context, and it adds
+    no transformations, derived measures or quality rules beyond the line_identity tuple the
+    grain requires.'
+schema:
+- name: invoice_lines
+  logicalType: object
+  physicalType: mapping
+  description: 'One row of the fact is one invoice line: a single stock_code billed on one
+    invoice_id at one invoiced_at minute, carrying its quantity, unit_price, product_description,
+    the is_cancellation flag and, when known, the customer_id and country of the buyer.'
+  entityGroup: invoice_lines
+  sourceTable: silver.silver_invoice_lines
+  timeColumn: invoiced_at
+  timeGrain: minute
+  grain:
+    type: transaction
+    degenerateIdentifiers:
+    - source: derived
+      name: line_identity
+      derivation: canonical-key-v2
+      of:
+      - invoice_id
+      - stock_code
+      - quantity
+      - unit_price
+  properties:
+  - name: invoice_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Invoice number grouping the lines of one sale, stored as text and non-null
+      across the table; samples such as 489434 and 489435 repeat across rows, since its distinct_count
+      of 2330 is far below the 44721 row_count, so it identifies an invoice rather than a
+      line and is a dimension.
+  - name: is_cancellation
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    mappingRole: dimension
+    description: Flag marking a line as a cancellation, non-null and two-valued in the profile's
+      distinct values (false and true), so it labels the row rather than measuring it and
+      is a dimension.
+  - name: stock_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Product code of the item sold, non-null text with 3141 distinct values over
+      44721 rows and samples such as 10002 and 10123C, so it labels the line and is a dimension.
+  - name: product_description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Free-text description of the stocked item, as in the samples '11 PC CERAMIC
+      TEA SET POLKADOT' and '12 DAISY PEGS IN WOOD BOX'; it is nullable with 228 nulls (null_rate
+      0.005098), most plausibly lines whose stock_code carries no catalogue entry, and it
+      labels the line so it is a dimension.
+  - name: quantity
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: measure
+    description: Number of units on the invoice line, non-null INTEGER spanning min -1395
+      to max 5184 with 233 distinct values, whose negative samples such as -1395 and -1043
+      indicate returns or cancellations; units are added across rows, so it is a measure.
+  - name: invoiced_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: time
+    description: Timestamp at which the line was invoiced, non-null and ranging from 2009-12-01T07:45:00
+      to 2009-12-23T16:58:00, with samples resolving to the minute (2009-12-01T07:45:00, 2009-12-01T09:06:00);
+      it timestamps each event and is the time field.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(10,2)
+    required: true
+    mappingRole: measure
+    description: Price per unit on the line, non-null DECIMAL(10,2) spanning min 0.0 to max
+      1998.49 with samples such as 0.04 and 0.18; prices are added and compared across rows,
+      so it is a measure.
+  - name: customer_id
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Customer account number stored as INTEGER, with 1045 distinct values and
+      samples such as 12346 and 12349; it is an identifier that labels the line rather than
+      a quantity to add, so it is a dimension, and it is nullable with 13446 nulls (null_rate
+      0.300664), consistent with sales that carry no registered customer.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Country of the customer on the line, non-null text with 24 distinct values
+      and samples such as Australia, Austria and Channel Islands, so it labels the line and
+      is a dimension.
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: gold
+customProperties:
+- property: proposedBy
+  value: gold-mapping-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:e65bee8117b65958b8c4741b43509ece19a581dd1d6bad9a7e1da9b67b0b5fcd
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: propose

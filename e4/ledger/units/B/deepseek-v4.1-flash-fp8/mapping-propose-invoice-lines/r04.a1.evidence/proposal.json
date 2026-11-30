@@ -1,0 +1,100 @@
+{
+  "aggregations": [],
+  "category_description": "One row of this fact is a single invoice line: one stock code billed on one sales invoice, with its quantity, unit price, product description, customer and country, timestamped by the minute at which the invoice was raised. The negative quantities and the is_cancellation flag show that the category also carries returns and cancellations alongside ordinary sales.",
+  "category_name": "invoice_lines",
+  "degenerate_identifiers": [
+    {
+      "name": "invoice_line_identity",
+      "of": [
+        "invoice_id",
+        "stock_code",
+        "quantity",
+        "unit_price"
+      ],
+      "source": "derived"
+    }
+  ],
+  "entity_group": "invoice_lines",
+  "fields": [
+    {
+      "description": "Sales invoice number, an identifier with 2330 distinct values across 44721 rows (samples '489434', '489435', '489436'), so one invoice covers many lines and the column labels rather than measures.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "invoice_id",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Boolean flag marking cancelled invoices, with exactly two distinct values (false, true) and no nulls, so it is a dimension that labels the line; excluding flagged rows is left to consumers.",
+      "logical_type": "boolean",
+      "mapping_role": "dimension",
+      "name": "is_cancellation",
+      "physical_type": "BOOLEAN",
+      "required": true
+    },
+    {
+      "description": "Product stock code with 3141 distinct values such as '10002', '10002R' and '10123C', a code that identifies the item and therefore a dimension, not a measure.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "stock_code",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Free-text product name such as '11 PC CERAMIC TEA SET POLKADOT' and '*USB Office Glitter Lamp', profiled with 3034 distinct values and nullable in 228 rows (null_rate 0.005098), presumably lines whose description was not recorded.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "product_description",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Units of the stock code on the line, with 233 distinct values spanning -1395 to 5184 (samples -1395, -1043, -1012), so it is numeric and summed across rows, and its negative values reflect returns or cancellations.",
+      "logical_type": "integer",
+      "mapping_role": "measure",
+      "name": "quantity",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Timestamp the invoice line was raised, profiled from 2009-12-01T07:45:00 to 2009-12-23T16:58:00 with 2004 distinct values and every sample resolved to the minute (07:45:00, 07:46:00, 09:06:00), making it the event time of the category.",
+      "logical_type": "date",
+      "mapping_role": "time",
+      "name": "invoiced_at",
+      "physical_type": "TIMESTAMP",
+      "required": true
+    },
+    {
+      "description": "Unit price charged per item on the line, profiled as DECIMAL(10,2) from 0.0 to 1998.49 across 295 distinct values (samples 0.0, 0.04, 0.06), a value that is added and compared across rows.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "unit_price",
+      "physical_type": "DECIMAL(10,2)",
+      "required": true
+    },
+    {
+      "description": "Customer identifier stored as a number with 1045 distinct values (samples 12346, 12349, 12358) and nullable in 13446 rows (null_rate 0.300664), which fits guest or unmatched sales; being an identifier it is a dimension despite its numeric type.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "customer_id",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Country recorded for the customer on the invoice, with 24 distinct values such as 'Australia', 'Austria' and 'Belgium' and no nulls, a descriptive dimension used to group lines.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "country",
+      "physical_type": "VARCHAR",
+      "required": true
+    }
+  ],
+  "grain_rationale": "The profile reports row_count 44721 and duplicate_row_rate 0.0, so each source row is a single invoice line and no roll-up is needed; grain_type is transaction and aggregations is empty. No single column is unique on its own — invoice_id has only 2330 distinct values against 44721 rows, so one invoice spans many lines — therefore the identity is derived rather than column-sourced: the ordered tuple (invoice_id, stock_code, quantity, unit_price) names the line deterministically, since the source carries no line-number column. Because duplicate_row_rate is 0.0 the source holds no exact duplicate rows for the tuple to absorb; exact-duplicate lines would collapse onto one identity, and none were observed.",
+  "grain_type": "transaction",
+  "limitations": "The mapping deliberately does not filter rows: lines with is_cancellation true and lines with negative quantity (quantity ranges down to -1395 in the profile) remain in the fact, and excluding them is left to consumers. customer_id is nullable in 13446 rows (null_rate 0.300664) and is not imputed or replaced. The source carries no line-number column, so the line identity is a derived tuple rather than a single profiled column; the profile's duplicate_row_rate of 0.0 means no exact duplicate rows were observed for that tuple. No transformations, derived columns, quality rules, or physical objects are proposed.",
+  "purpose": "This mapping declares how silver.silver_invoice_lines enters the gold unified event star as the invoice_lines fact category: the event time is invoiced_at at minute grain, the grain is one row per invoice line identified by the derived tuple (invoice_id, stock_code, quantity, unit_price), and each of the nine profiled columns is mapped with its logical type, required flag and dimension, measure or time role. The modeling engine is the sole consumer; it reads the mapping contract, never this proposal, and emits the gold models from it.",
+  "source_table": "silver.silver_invoice_lines",
+  "time_column": "invoiced_at",
+  "time_grain": "minute",
+  "usage": "The proposal is rendered deterministically into the ODCS mapping contract gold_invoice_lines_mapping, which the frozen mapping-contract schema validates and which is then gated by the mapping validator and datacontract lint; only after a human reviews and edits the approved draft does the deterministic modeling engine consume it. Nothing in this mapping is executed at proposal time."
+}

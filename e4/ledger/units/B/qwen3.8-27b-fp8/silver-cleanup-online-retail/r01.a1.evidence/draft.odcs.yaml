@@ -1,0 +1,151 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T04:37:25.593000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_online_retail_ii
+name: Silver online retail ii
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver line-item table for the Online Retail II dataset, providing one cleaned
+    row per product line on each invoice. It feeds downstream order-analytics, product-mix,
+    and customer-segmentation models that need typed, deduplicated, nullable-aware inputs.
+  usage: Join on customer_id (nullable — filter WHERE customer_id IS NOT NULL for customer-level
+    analysis) or filter by is_return to separate sales from returns. Use invoicedate for time-based
+    partitioning and grouping. The description column may contain leading or trailing whitespace
+    from the source and has not been trimmed.
+  limitations: Three Airbyte metadata columns were dropped as capture artifacts. customer_id
+    is null in ~29.78 % of rows and is retained as-is without imputation. The description
+    column still carries source-side whitespace padding. Quantity is cast to INTEGER on the
+    basis of integral samples; if a future sync introduces fractional quantities the cast
+    will fail and require re-evaluation. Deduplication removes ~1.12 % exact duplicate rows
+    but does not address logical duplicates (same product invoiced twice as separate line
+    items).
+schema:
+- name: silver_online_retail_ii
+  physicalName: silver_online_retail_ii
+  logicalType: object
+  physicalType: table
+  description: Silver line-item table for the Online Retail II dataset, providing one cleaned
+    row per product line on each invoice. It feeds downstream order-analytics, product-mix,
+    and customer-segmentation models that need typed, deduplicated, nullable-aware inputs.
+  properties:
+  - name: invoice
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: 2330 distinct values, null_rate 0.0; samples are numeric identifiers ("489434"–"489443")
+      that uniquely number each invoice, retained as a string key rather than cast to integer
+      because invoice numbers are identifiers, not quantities.
+  - name: stockcode
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: 3141 distinct values, null_rate 0.0; samples include alphanumeric suffixes
+      ("10002R", "10123C", "10123G") confirming the code is a product identifier, not a pure
+      number, so it stays VARCHAR.
+  - name: description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 3045 distinct values with 228 nulls (null_rate 0.005041); samples show leading/trailing
+      whitespace in product names (e.g. " 3 STRIPEY MICE FELTCRAFT"), so the column is retained
+      nullable with its raw text intact.
+  - name: quantity
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Landed as DECIMAL(38,9) with 233 distinct values, null_rate 0.0, min −1395.0,
+      max 5184.0; every sample is an integral value (−1395.0, −1043.0, …), supporting a safe
+      cast to INTEGER.
+  - name: invoicedate
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: 2004 distinct values, null_rate 0.0; all ten samples are in "YYYY-MM-DD HH:MM:SS"
+      format (e.g. "2009-12-01 07:45:00"), justifying a cast from VARCHAR to TIMESTAMP.
+  - name: price
+    logicalType: number
+    physicalType: DECIMAL(10,2)
+    required: true
+    description: Landed as DECIMAL(38,9) with 295 distinct values, null_rate 0.0, min 0.0,
+      max 1998.49; samples show at most two decimal places (0.04, 0.06, 0.08), so the precision
+      is tightened to DECIMAL(10,2).
+  - name: customer_id
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 1045 distinct values with 13,468 nulls (null_rate 0.29778); all samples are
+      integral (12346.0, 12349.0, …), supporting a cast to INTEGER, and the ~30 % sparsely-populated
+      column is retained as nullable.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 24 distinct values, null_rate 0.0; samples are country names ("Australia",
+      "EIRE", "Channel Islands") confirming a categorical text column.
+  - name: is_return
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: 'Derived from quantity: min is −1395.0 with samples including −1395.0, −1043.0,
+      −1012.0, indicating negative line items that in retail denote returns; the flag is true
+      when quantity < 0.'
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (invoice, stockcode) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT invoice, stockcode
+        FROM silver.silver_online_retail_ii
+        GROUP BY invoice, stockcode
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:79f801e1d8182ee55a32a0e3323134a27fec839c5a5478edfb8f5683cf5221f0
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: removed-on-invoice-stockcode
+- property: decisionGrain
+  value: one-row-per-invoice-line
+- property: decisionCustomerNulls
+  value: retained-nullable
+- property: decisionMetadataDropped
+  value: excluded-as-capture-artifacts
+- property: decisionReturnFlag
+  value: derived-from-negative-quantity
+- property: decisionInvoicedateCast
+  value: varchar-to-timestamp
+- property: decisionPricePrecision
+  value: tightened-to-decimal-10-2

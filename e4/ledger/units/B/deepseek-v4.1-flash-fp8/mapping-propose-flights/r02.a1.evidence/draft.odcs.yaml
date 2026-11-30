@@ -1,0 +1,330 @@
+# Draft proposed by gold-mapping-proposer v0.1.0 at 2026-11-29T06:39:31.003000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: gold_flight_legs_mapping
+name: Gold mapping, flight_legs category
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: This mapping declares how silver.silver_flights enters the gold unified event star
+    as the flight_legs fact category, including its transaction grain, time column, and field
+    roles, so the deterministic modeling engine can emit the gold models.
+  usage: The proposal is rendered into an ODCS mapping contract draft, validated against the
+    frozen mapping-contract schema and datacontract lint, and reviewed by a human before the
+    deterministic modeling engine consumes it to generate the gold fact model.
+  limitations: The mapping does not filter cancelled flights, exclude rows with missing delay
+    or aircraft attributes, or derive operational status; consumers must decide how to handle
+    is_cancelled = true rows and nullable fields such as dep_delay_minutes with a 0.029388
+    null rate, arr_delay_minutes with a 0.032981 null rate, and aircraft_manufacturer with
+    a 0.160426 null rate, and it treats captured_at as an ingestion-time dimension rather
+    than the event time.
+schema:
+- name: flight_legs
+  logicalType: object
+  physicalType: mapping
+  description: One row of the flight_legs fact represents one scheduled flight leg departing
+    from EWR, JFK, or LGA, carrying the event time in departure_hour_utc and the flight timing,
+    delay, distance, and aircraft and airport attributes from silver.silver_flights.
+  entityGroup: flight_legs
+  sourceTable: silver.silver_flights
+  timeColumn: departure_hour_utc
+  timeGrain: hour
+  grain:
+    type: transaction
+    degenerateIdentifiers:
+    - source: derived
+      name: flight_line_identity
+      derivation: canonical-key-v2
+      of:
+      - flight_date
+      - carrier_code
+      - flight_number
+      - origin_airport
+      - dest_airport
+      - sched_dep_hhmm
+  properties:
+  - name: flight_date
+    logicalType: date
+    physicalType: DATE
+    required: true
+    mappingRole: dimension
+    description: The calendar date of the flight, with samples such as 2013-01-01 and 2013-01-02,
+      181 distinct dates, and a 0.0 null rate; it labels the event date but is not the event
+      timestamp because departure_hour_utc records the hour.
+  - name: carrier_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Two-letter carrier code such as 9E and AA, with 16 distinct values and a
+      0.0 null rate; it identifies the operating carrier and is therefore a dimension.
+  - name: flight_number
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Carrier flight number with samples 1 through 10, 2994 distinct values, and
+      a 0.0 null rate; although numeric, it is an identifier and maps as a dimension.
+  - name: origin_airport
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Three-letter origin airport code restricted to EWR, JFK, and LGA with a 0.0
+      null rate; it labels the departure airport as a dimension.
+  - name: sched_dep_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled local departure time encoded as HHMM with samples 500, 501, and
+      505, 969 distinct values, and a 0.0 null rate; it is a time label rather than an additive
+      quantity, so it maps as a dimension.
+  - name: dest_airport
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Three-letter destination airport code with samples ABQ, ACK, and ALB, 100
+      distinct values, and a 0.0 null rate; it labels the arrival airport as a dimension.
+  - name: tail_number
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Aircraft tail number with samples D942DN and N0EGMQ, 3825 distinct values,
+      and a 0.009154 null rate; the column is nullable because some records lack aircraft
+      registration, and it identifies the airframe as a dimension.
+  - name: is_cancelled
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    mappingRole: dimension
+    description: Cancellation flag with only false and true values and a 0.0 null rate; it
+      labels whether the flight was cancelled and maps as a dimension.
+  - name: dep_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Actual local departure time encoded as HHMM with samples 1 through 10, 1291
+      distinct values, and a 0.029388 null rate; it is nullable because cancelled flights
+      may not depart, and it labels departure time as a dimension.
+  - name: dep_delay_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: measure
+    description: Departure delay in minutes with samples including -33 and -30, 469 distinct
+      values, and a 0.029388 null rate; it is nullable when no departure occurred and is an
+      additive delay measure.
+  - name: arr_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Actual local arrival time encoded as HHMM with samples 1 through 10, 1392
+      distinct values, and a 0.0307 null rate; it is nullable when a flight did not arrive
+      and labels arrival time as a dimension.
+  - name: sched_arr_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled local arrival time encoded as HHMM with samples 1 through 10, 1134
+      distinct values, and a 0.0 null rate; it is a time label and maps as a dimension.
+  - name: arr_delay_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: measure
+    description: Arrival delay in minutes with samples including -86 and -79, 526 distinct
+      values, and a 0.032981 null rate; it is nullable when no arrival was recorded and is
+      an additive delay measure.
+  - name: air_time_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: measure
+    description: Air time in minutes with samples 20 through 29, 484 distinct values, and
+      a 0.032981 null rate; it is nullable when flight time was not recorded and is an additive
+      duration measure.
+  - name: distance_miles
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: measure
+    description: Great-circle distance in miles with samples 80, 94, and 96, 203 distinct
+      values, and a 0.0 null rate; it is an additive distance measure.
+  - name: sched_dep_hour_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled local departure hour with distinct values 5 through 23 and a 0.0
+      null rate; it labels the hour component and maps as a dimension.
+  - name: sched_dep_minute_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled local departure minute with samples 0 through 9, 60 distinct values,
+      and a 0.0 null rate; it labels the minute component and maps as a dimension.
+  - name: departure_hour_utc
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: time
+    description: The event timestamp, a UTC departure timestamp with samples 2013-01-01T10:00:00
+      and 2013-01-01T11:00:00, 3439 distinct values, and a 0.0 null rate; it is the single
+      time field and its samples resolve to the hour grain.
+  - name: carrier_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Carrier business name with distinct values such as AirTran Airways Corporation
+      and Alaska Airlines Inc., 16 distinct values, and a 0.0 null rate; it is a descriptive
+      dimension.
+  - name: aircraft_manufacturer
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Aircraft manufacturer with samples AGUSTA SPA and AIRBUS, 34 distinct values,
+      and a 0.160426 null rate; it is nullable because many flight records lack aircraft details
+      and maps as a descriptive dimension.
+  - name: aircraft_model
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Aircraft model with samples 150, 172E, and 172M, 121 distinct values, and
+      a 0.160426 null rate; it is nullable with missing aircraft details and maps as a descriptive
+      dimension.
+  - name: aircraft_manufacture_year
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Aircraft manufacture year with samples 1956, 1959, and 1963, 46 distinct
+      values, and a 0.176531 null rate; it is nullable with missing aircraft details and labels
+      the airframe rather than measuring the flight.
+  - name: aircraft_seat_count
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Aircraft seat count with samples 2, 4, and 5, 47 distinct values, and a 0.160426
+      null rate; it is nullable with missing aircraft details and describes aircraft capacity
+      rather than a flight measure.
+  - name: aircraft_engine_type
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Aircraft engine type with distinct values such as Turbo-fan and Turbo-jet,
+      6 distinct values, and a 0.160426 null rate; it is nullable with missing aircraft details
+      and maps as a descriptive dimension.
+  - name: origin_airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Origin airport name with distinct values such as John F. Kennedy International
+      Airport and LaGuardia Airport, 3 distinct values, and a 0.0 null rate; it is a descriptive
+      dimension.
+  - name: origin_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Origin municipality with distinct values New York and Newark and a 0.0 null
+      rate; it labels the departure city as a dimension.
+  - name: origin_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Origin airport elevation in feet with distinct values 13, 18, and 21 and
+      a 0.0 null rate; it is an airport attribute that labels the origin rather than an additive
+      flight measure.
+  - name: origin_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Origin airport longest runway in feet with distinct values 7002, 11000, and
+      14511 and a 0.0 null rate; it is an airport attribute and maps as a dimension.
+  - name: dest_airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Destination airport name with samples such as Akron Canton Regional Airport
+      and Albany International Airport, 99 distinct values, and a 0.02089 null rate; it is
+      nullable when destination details are missing and maps as a descriptive dimension.
+  - name: dest_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Destination municipality with samples Aguadilla and Akron, 95 distinct values,
+      and a 0.02089 null rate; it is nullable when destination details are missing and labels
+      the arrival city as a dimension.
+  - name: dest_iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Destination ISO region with samples PR-U-A and US-AL, 45 distinct values,
+      and a 0.02089 null rate; it is nullable when destination details are missing and labels
+      the region as a dimension.
+  - name: dest_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Destination airport elevation in feet with samples 3, 4, and 8, 90 distinct
+      values, and a 0.02089 null rate; it is nullable when destination details are missing
+      and labels the destination airport as a dimension.
+  - name: dest_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Destination airport longest runway in feet with samples 5076, 5504, and 5700,
+      84 distinct values, and a 0.02089 null rate; it is nullable when destination details
+      are missing and labels the destination airport as a dimension.
+  - name: captured_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: dimension
+    description: Record capture timestamp with distinct values 2026-09-02T23:25:51 through
+      2026-09-02T23:26:06 and a 0.0 null rate; it is an ingestion-time attribute, not the
+      flight event time, and maps as a dimension.
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: gold
+customProperties:
+- property: proposedBy
+  value: gold-mapping-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:2d19b75b44c2aa680549789ba634ee35b281fe90233870346553b2b1fc571e8b
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: propose

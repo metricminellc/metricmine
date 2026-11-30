@@ -1,0 +1,94 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T10:03:37.535000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_airlines
+name: Silver nyc airlines
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Reference dimension that maps the 16 IATA two-letter carrier codes appearing in
+    NYC flight fact data to their full airline names. It exists so that downstream consumers
+    can join on carrier to display a human-readable airline name instead of a code.
+  usage: Join on carrier (one row per code) to enrich any flight or airport fact table with
+    the airline name. Both columns are non-nullable; no filtering or flagging is required.
+    Because the table is a closed list of 16 carriers, validate that any carrier code present
+    in a fact table exists here before joining.
+  limitations: The table covers only the 16 carriers present at extraction time (row_count
+    16, duplicate_row_rate 0.0). If new carriers are added to the source system in later loads,
+    this dimension will not include them until a refresh lands. Three Airbyte metadata columns
+    (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta) were dropped; row-level lineage
+    to the raw capture is therefore not available in silver.
+schema:
+- name: silver_nyc_airlines
+  physicalName: silver_nyc_airlines
+  logicalType: object
+  physicalType: table
+  description: Reference dimension that maps the 16 IATA two-letter carrier codes appearing
+    in NYC flight fact data to their full airline names. It exists so that downstream consumers
+    can join on carrier to display a human-readable airline name instead of a code.
+  properties:
+  - name: carrier
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Two-letter IATA carrier codes (e.g. 9E, AA, DL); null_rate 0.0 and distinct_count
+      16 across 16 rows, so every row carries a unique, non-null code. This is the natural
+      business key for the dimension.
+  - name: name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Full legal/operating airline name (e.g. 'Delta Air Lines Inc.'); null_rate
+      0.0, null_count 0, distinct_count 16 across 16 rows. One-to-one with carrier, so it
+      is equally non-nullable.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (carrier) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT carrier
+        FROM silver.silver_nyc_airlines
+        GROUP BY carrier
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:563ce524575653bb56c6486fca096627efd990b3d17b0b48912886100b1cda22
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionGrain
+  value: carrier-as-single-key
+- property: decisionNoDuplicates
+  value: none-detected
+- property: decisionDroppedAirbyteColumns
+  value: three-capture-artifacts-removed
+- property: decisionDimensionShape
+  value: two-column-reference-table

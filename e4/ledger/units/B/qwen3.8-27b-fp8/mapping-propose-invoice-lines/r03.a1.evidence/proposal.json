@@ -1,0 +1,98 @@
+{
+  "aggregations": [],
+  "category_description": "One row is a single line item on a commercial invoice: a specific stock code ordered in a given quantity at a given unit price, attributed to a customer (when known) in a given country, stamped with the moment the invoice was issued, and flagged if later cancelled.",
+  "category_name": "invoice_lines",
+  "degenerate_identifiers": [
+    {
+      "name": "line_identity",
+      "of": [
+        "invoice_id",
+        "stock_code"
+      ],
+      "source": "derived"
+    }
+  ],
+  "entity_group": "invoice_lines",
+  "fields": [
+    {
+      "description": "Sequential invoice reference (samples 489434–489443) identifying the invoice to which this line belongs; 2,330 distinct values across 44,721 rows confirm multiple lines per invoice.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "invoice_id",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Flag indicating whether the line was subsequently cancelled; takes only true and false with no nulls, used to filter or weight downstream aggregations.",
+      "logical_type": "boolean",
+      "mapping_role": "dimension",
+      "name": "is_cancellation",
+      "physical_type": "BOOLEAN",
+      "required": true
+    },
+    {
+      "description": "Product stock code (samples 10002, 10002R, 10123C, 10123G) identifying the item; 3,141 distinct values label rather than measure and together with invoice_id form the line identity.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "stock_code",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Human-readable product name (samples: '11 PC CERAMIC TEA SET POLKADOT', '12 MINI TOADSTOOL PEGS'); nullable with a 0.51 % null rate (228 of 44,721 rows), likely absent for discontinued or legacy items.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "product_description",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Number of units on the line, including negative values (min −1,395, max 5,184) that represent returns or cancellations; additive across rows and suitable for sum or count aggregation.",
+      "logical_type": "integer",
+      "mapping_role": "measure",
+      "name": "quantity",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Timestamp of the invoice event; samples resolve to the minute (e.g. 2009-12-01T07:45:00) and span 2009-12-01 to 2009-12-23, giving a finest grain of minute.",
+      "logical_type": "date",
+      "mapping_role": "time",
+      "name": "invoiced_at",
+      "physical_type": "TIMESTAMP",
+      "required": true
+    },
+    {
+      "description": "Price per unit for the line (samples 0.0–1998.49, 295 distinct values); comparable and aggregable across rows to compute revenue or average selling price.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "unit_price",
+      "physical_type": "DECIMAL(10,2)",
+      "required": true
+    },
+    {
+      "description": "Numeric customer identifier (samples 12,346–18,287, 1,045 distinct values) that labels the buying party; nullable with a 30.07 % null rate (13,446 rows), likely null for retail or walk-in transactions without a registered account.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "customer_id",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Customer's country of origin (samples: Australia, EIRE, France, Germany; 24 distinct values); categorical dimension for geographic segmentation.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "country",
+      "physical_type": "VARCHAR",
+      "required": true
+    }
+  ],
+  "grain_rationale": "The table holds 44,721 rows with a duplicate_row_rate of 0.0, so no exact duplicate rows need to be absorbed. invoice_id has 2,330 distinct values and stock_code has 3,141, meaning neither column is unique on its own; their combination (2,330 invoices × roughly 19 lines each ≈ 44,721) identifies a single line item. With zero duplicates and one row per invoice line, the grain is transactional and the derived identity over (invoice_id, stock_code) is sufficient.",
+  "grain_type": "transaction",
+  "limitations": "The mapping declares structure and grain only; it does not filter cancelled lines (is_cancellation is mapped as a dimension for consumer use), does not impute or exclude the 30 % of rows with a null customer_id, does not create derived columns beyond the line identity, and does not assign quality rules, classifications, or ownership, all of which remain with downstream consumers and the pipeline owner.",
+  "purpose": "This mapping declares how silver.silver_invoice_lines enters the gold unified event star as the invoice_lines fact category, specifying the time column, the transaction grain keyed by (invoice_id, stock_code), and the role of every column; the deterministic modeling engine consumes this contract to emit the gold models.",
+  "source_table": "silver.silver_invoice_lines",
+  "time_column": "invoiced_at",
+  "time_grain": "minute",
+  "usage": "The mapping contract is rendered into an ODCS draft by deterministic code, validated against the frozen mapping-contract schema, gated by a validator and datacontract lint, and reviewed by a human before approval; once approved it is an immutable input to the modeling engine and triggers re-evaluation on any upstream profile change."
+}

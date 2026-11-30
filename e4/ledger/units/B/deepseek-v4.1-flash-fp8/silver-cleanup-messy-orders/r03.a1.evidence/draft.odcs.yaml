@@ -1,0 +1,191 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T08:19:09.742000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_orders
+name: Silver orders
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver order-line table derived from bronze.messy_orders, one row per order line
+    after exact duplicates are removed. It feeds downstream order, revenue and fulfilment
+    reporting that need typed timestamps and stable identifiers rather than the raw landed
+    text.
+  usage: 'Join and aggregate on order_id with line_no to identify a single line, and treat
+    order_ts as the only typed timestamp in this table. Consumers must deliberately handle
+    the text columns that could not be typed: qty, ship_date, status and is_gift need their
+    own parsing or harmonization rules, and notes, ship_date and customer_email are sparsely
+    populated so aggregates over them should ignore nulls.'
+  limitations: Exact duplicate rows were removed on all retained columns (duplicate_row_rate
+    0.08 of 5000 rows); near-duplicates that differ only in notes text or case are not merged,
+    and no clock-drift strategy was applied. No format normalization or imputation was performed,
+    so qty, ship_date, status and is_gift remain text with inconsistent encodings, ship_date
+    keeps empty strings and the sentinel 'TBD', and columns with high null rates remain nullable
+    (customer_email 0.97, notes 0.61, ship_date 0.264). One notes value was truncated at the
+    profiler's 120-character cap and is stored only as a prefix.
+schema:
+- name: silver_orders
+  physicalName: silver_orders
+  logicalType: object
+  physicalType: table
+  description: Silver order-line table derived from bronze.messy_orders, one row per order
+    line after exact duplicates are removed. It feeds downstream order, revenue and fulfilment
+    reporting that need typed timestamps and stable identifiers rather than the raw landed
+    text.
+  properties:
+  - name: order_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Landed as VARCHAR with 4000 distinct values over 5000 rows, null_rate 0.0
+      and samples of the form 'ORD-100001', so it stays text with the landed prefix intact.
+      The name carries a space and capitals and is renamed to order_id for snake_case silver.
+  - name: line_no
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: Already INTEGER with distinct_count 7 over the range min 1 to max 7, null_rate
+      0.0, and all seven values listed as integral, so no cast is needed. CamelCase name is
+      renamed to line_no.
+  - name: sku
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 320 distinct VARCHAR values with null_rate 0.0, mixing numeric codes such
+      as '10002' with letter codes such as '85123A' and non-product entries 'BANK CHARGES'
+      and 'DOT', so the column must stay text rather than be cast to a numeric key. Name is
+      already snake_case.
+  - name: qty
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: '41 distinct VARCHAR values with null_count 10 (null_rate 0.002) and samples
+      that disagree on type: ''1'', ''24'', ''2.0'', ''-3'' and the word ''three''. Because
+      the samples do not all support an integer cast, the column is retained as text.'
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: Already DECIMAL(38,9) with null_rate 0.0, distinct_count 212 and a range
+      of min -5.0 to max 1250.0. The landed precision is kept so no cents are lost, and the
+      negative values are left for the reviewer to interpret as adjustments rather than being
+      filtered.
+  - name: order_ts
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: 'Landed as VARCHAR with null_rate 0.0 and distinct_count 1880, and all 10
+      sampled values share the ISO shape ''YYYY-MM-DD HH:MM:SS'' (for example ''2024-01-05
+      09:15:00''), which justifies a VARCHAR to TIMESTAMP cast. This is a strict cast: any
+      non-conforming value fails the build rather than becoming a null.'
+  - name: ship_date
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: '44 distinct values with null_count 1320 (null_rate 0.264), and the samples
+      disagree on format and meaning: '''', ''2024-01-07'', ''01/07/2024'', ''07.01.2024'',
+      ''2024-1-9'', ''Jan 9 2024'' and the sentinel ''TBD''. No single date cast is supported,
+      so the column is retained as text with nulls and sentinels untouched.'
+  - name: customer_email
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Only 140 distinct values against null_count 4850 (null_rate 0.97), so the
+      column is sparsely populated and is retained as nullable text. Samples such as 'a.customer@example.com'
+      are consistent in shape, but no cast is proposed and no null is imputed.
+  - name: notes
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 3050 (null_rate 0.61) makes this a sparsely populated free-text
+      column with 2100 distinct values, so it is retained as nullable text. One sample is
+      cut at the profiler's 120-character cap with '…[truncated]' and is treated as a prefix
+      only, and the instruction-like sample string is retained verbatim as literal data.
+  - name: status
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 with distinct_count 5, but the listed values 'CANCELLED', 'cancelled',
+      'Shipped', 'shipped' and 'pending' collapse to three states case-insensitively, so casing
+      is inconsistent rather than the set being unknown. Retained as text because no allowed
+      action normalizes casing; harmonization belongs to a downstream rule.
+  - name: is_gift
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: distinct_count 4 over null_count 60 (null_rate 0.012) with the mixed encodings
+      'Y', 'N', 'yes', 'no'. Because the samples disagree on representation, a direct VARCHAR
+      to BOOLEAN cast is not safe and the column is retained as text pending harmonization.
+  - name: source_system
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count 1 with the single listed value 'legacy_pos' and null_rate
+      0.0, so it is constant across all 5000 rows but is kept for lineage and provenance.
+      Name is already snake_case.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (order_id, line_no) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT order_id, line_no
+        FROM silver.silver_orders
+        GROUP BY order_id, line_no
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:d1da76a822e52f615a30282b009dcd11643e0c6a9a98c3ff0dcaaa057b946286
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: dedupe-on-all-retained-columns
+- property: decisionGrain
+  value: order-id-plus-line-no
+- property: decisionCaptureMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionOrderTimestampCast
+  value: strict-cast-varchar-to-timestamp
+- property: decisionQtyTextPreserved
+  value: retained-as-text-pending-harmonization
+- property: decisionShipDateTextPreserved
+  value: retained-as-text-mixed-formats-and-sentinels
+- property: decisionCustomerEmailSparse
+  value: retained-nullable-sparse
+- property: decisionNotesSparseAndUntrusted
+  value: retained-nullable-as-literal-text
+- property: decisionStatusCasing
+  value: retained-as-text-case-variants
+- property: decisionIsGiftEncoding
+  value: retained-as-text-mixed-encodings
+- property: decisionUnitPriceSignedValues
+  value: retained-signed-decimal

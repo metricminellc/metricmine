@@ -1,0 +1,85 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Two-letter DOT carrier codes with 16 distinct values across 16 rows and null_rate 0.0; serves as the natural grain key.",
+      "required": true,
+      "source_column": "carrier",
+      "target_name": "carrier"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Full airline legal name with 16 distinct values matching row_count 16 and null_rate 0.0; pairs one-to-one with carrier code.",
+      "required": true,
+      "source_column": "name",
+      "target_name": "name"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Airbyte capture artifact (is_airbyte_metadata true); 16 UUID values provide no business meaning downstream.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Airbyte capture timestamp (is_airbyte_metadata true); single distinct value 2026-09-02T23:26:17 across all 16 rows is a pipeline clock, not a business fact.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "Airbyte metadata envelope (is_airbyte_metadata true); constant '{}' across all rows carries no business payload.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionGrain",
+      "rationale": "Carrier has 16 distinct two-letter codes in 16 rows (distinct_count equals row_count) and null_rate 0.0, making it a complete and minimal unique identifier for this airline reference table.",
+      "value": "carrier-code-as-grain"
+    },
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "dataset.row_count is 16 and dataset.duplicate_row_rate is 0.0, so no exact duplicate rows exist; no deduplication step is required.",
+      "value": "none-observed"
+    },
+    {
+      "key": "decisionDroppedMetadata",
+      "rationale": "Three of five bronze columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta) carry is_airbyte_metadata true and are dropped; they encode extraction plumbing, not airline facts.",
+      "value": "excluded-as-capture-artifacts"
+    },
+    {
+      "key": "decisionNullHandling",
+      "rationale": "Both business columns (carrier, name) show null_rate 0.0 across all 16 rows, so each is declared required with not_applicable null handling; a null would indicate a broken extraction.",
+      "value": "both-columns-required"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "carrier"
+  ],
+  "limitations": "The bronze source held only 16 rows with duplicate_row_rate 0.0 and no nulls in either business column, so cleanup was limited to dropping three Airbyte capture columns. The table reflects a single extraction (all rows share _airbyte_extracted_at 2026-09-02T23:26:17) and does not carry an effective-date or validity period; consumers should not assume the carrier list is exhaustive beyond the captured snapshot.",
+  "purpose": "Cleaned reference table of the 16 airlines operating in the New York City market, keyed by DOT two-letter carrier code, ready for joins to flight-level fact tables.",
+  "target_table": "silver_nyc_airlines",
+  "usage": "Join on carrier to any silver flight or operations table that carries the same two-letter code. Each row is one airline; there is no time dimension, so the table is a static lookup. No filtering is needed because the bronze table contained no flagged or malformed records."
+}

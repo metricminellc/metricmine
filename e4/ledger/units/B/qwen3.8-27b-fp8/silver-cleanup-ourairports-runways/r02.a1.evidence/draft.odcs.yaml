@@ -1,0 +1,228 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T07:44:01.151000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_runways
+name: Silver ourairports runways
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver table for the OurAirports runway dataset, providing one cleaned row per
+    runway with typed dimensions (length, width, surface), geometric endpoints (landing and
+    head), and status flags (lighted, closed). It serves as the analytic base for flight-planning,
+    runway-capability, and airport-infrastructure queries.
+  usage: Filter on closed = TRUE to exclude inoperative runways; join to the silver airports
+    table on airport_ref = airport.id to resolve airport_ident to a named location. Treat
+    nulls in le_displaced_threshold_ft and he_displaced_threshold_ft as 'no displaced threshold
+    reported' (they are present in only ~11–12 % of rows). Coordinate columns use WGS-84 decimal
+    degrees at 6-place precision.
+  limitations: Three Airbyte capture columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta)
+    were dropped as pipeline metadata. The displaced-threshold columns are sparsely populated
+    (null_rates 0.884 and 0.900), so most runways carry no threshold offset. Endpoint geometry
+    (latitude, longitude, elevation, heading) is null for roughly 22–28 % of rows, and the
+    surface field is null for 2.3 %; all such nulls are retained as-is with no imputation.
+    No duplicate rows were present in the source extract (duplicate_row_rate 0.0), so no deduplication
+    was applied.
+schema:
+- name: silver_ourairports_runways
+  physicalName: silver_ourairports_runways
+  logicalType: object
+  physicalType: table
+  description: Silver table for the OurAirports runway dataset, providing one cleaned row
+    per runway with typed dimensions (length, width, surface), geometric endpoints (landing
+    and head), and status flags (lighted, closed). It serves as the analytic base for flight-planning,
+    runway-capability, and airport-infrastructure queries.
+  properties:
+  - name: id
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Runway primary key with 10,760 distinct values in 10,760 rows and 0 nulls;
+      all samples (e.g. "232758", "232759") are integral strings, supporting a safe cast from
+      VARCHAR to INTEGER.
+  - name: airport_ref
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Foreign-key reference to the airport record with 7,591 distinct values and
+      0 nulls; all samples (e.g. "10309", "10366") are integral strings, justifying a VARCHAR-to-INTEGER
+      cast.
+  - name: airport_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: ICAO airport identifier with 7,591 distinct values and 0 nulls; samples include
+      mixed alphanumeric codes ("03N", "07FA", "0CO2") that must remain text.
+  - name: length_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Runway length in feet with 3,775 distinct values, range 0.0–16,798.0, and
+      86 nulls (null_rate 0.008); every sample is an integral value (0.0, 2.0, 20.0 …), supporting
+      a DECIMAL-to-INTEGER cast.
+  - name: width_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Runway width in feet with 204 distinct values, range 1.0–7,000.0, and 888
+      nulls (null_rate 0.083); all samples are integral (1.0, 10.0, 15.0 …), supporting a
+      DECIMAL-to-INTEGER cast.
+  - name: surface
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Runway surface classification with 239 distinct values and 247 nulls (null_rate
+      0.023); samples include compound codes like "ASP/CON" and "ASPH-CONC-F" that require
+      a text type.
+  - name: lighted
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: Lighting flag with exactly 2 distinct values (0.0 and 1.0) and 0 nulls; casting
+      the 0/1 decimal to BOOLEAN preserves the intended semantics.
+  - name: closed
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: Closure flag with exactly 2 distinct values (0.0 and 1.0) and 0 nulls; casting
+      the 0/1 decimal to BOOLEAN makes the closed-runway filter type-safe.
+  - name: le_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Landing-end runway identifier with 199 distinct values and 11 nulls (null_rate
+      0.001); samples include placeholders ("-12", ".") and standard designators ("01C", "01L")
+      that must stay text.
+  - name: le_latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(10,6)
+    required: false
+    description: Landing-end latitude with 8,333 distinct values, range −62.19 to 82.51, and
+      2,377 nulls (null_rate 0.221); samples show up to 6 decimal places (e.g. −62.187801),
+      so the landed DECIMAL(38,9) is tightened to DECIMAL(10,6).
+  - name: le_longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(10,6)
+    required: false
+    description: Landing-end longitude with 8,290 distinct values, range −179.88 to 179.34,
+      and 2,381 nulls (null_rate 0.221); samples carry up to 6 decimal places (e.g. −179.881256),
+      justifying a DECIMAL(10,6) cast.
+  - name: le_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Landing-end elevation in feet with 2,648 distinct values, range −1,246.0
+      to 13,202.0, and 2,973 nulls (null_rate 0.276); all samples are integral (−1246.0, −184.0
+      …), supporting a DECIMAL-to-INTEGER cast.
+  - name: le_heading_degt
+    logicalType: number
+    physicalType: DECIMAL(6,2)
+    required: false
+    description: Landing-end heading in true degrees with 1,458 distinct values, range 0.0–360.0,
+      and 2,457 nulls (null_rate 0.228); samples include fractional values (0.2, 1.12), so
+      the column stays numeric at DECIMAL(6,2) rather than integer.
+  - name: le_displaced_threshold_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Landing-end displaced threshold in feet with 568 distinct values, range 1.0–4,250.0,
+      and 9,514 nulls (null_rate 0.884); the column is sparsely populated (88 % null), and
+      all non-null samples are integral, supporting a DECIMAL-to-INTEGER cast with nulls retained.
+  - name: he_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Head-end runway identifier with 177 distinct values and 53 nulls (null_rate
+      0.005); samples include placeholders ("-", ".") and designators ("01L", "01R") that
+      require a text type.
+  - name: he_latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(10,6)
+    required: false
+    description: Head-end latitude with 8,319 distinct values, range −62.19 to 82.52, and
+      2,391 nulls (null_rate 0.222); samples show up to 6 decimal places (e.g. −62.193901),
+      so the landed DECIMAL(38,9) is tightened to DECIMAL(10,6).
+  - name: he_longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(10,6)
+    required: false
+    description: Head-end longitude with 8,265 distinct values, range −179.87 to 179.34, and
+      2,391 nulls (null_rate 0.222); samples carry up to 6 decimal places (e.g. −179.873184),
+      justifying a DECIMAL(10,6) cast.
+  - name: he_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Head-end elevation in feet with 2,668 distinct values, range −1,210.0 to
+      13,314.0, and 2,972 nulls (null_rate 0.276); all samples are integral (−1210.0, −181.0
+      …), supporting a DECIMAL-to-INTEGER cast.
+  - name: he_heading_degt
+    logicalType: number
+    physicalType: DECIMAL(6,2)
+    required: false
+    description: Head-end heading in true degrees with 1,457 distinct values, range 0.0–362.0,
+      and 2,444 nulls (null_rate 0.227); samples include fractional values (0.1, 0.3 …), so
+      the column stays numeric at DECIMAL(6,2) rather than integer.
+  - name: he_displaced_threshold_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Head-end displaced threshold in feet with 533 distinct values, range 10.0–4,790.0,
+      and 9,683 nulls (null_rate 0.900); the column is sparsely populated (90 % null), and
+      all non-null samples are integral, supporting a DECIMAL-to-INTEGER cast with nulls retained.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT id
+        FROM silver.silver_ourairports_runways
+        GROUP BY id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:02990e96b848ac4edf287fdcca8136ca6b04008ab98d2a2f5287e450b0eecb33
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionGrain
+  value: single-column-id
+- property: decisionExactDuplicates
+  value: none-detected
+- property: decisionBooleanCast
+  value: lighted-and-closed-to-boolean
+- property: decisionIntegerCast
+  value: integral-decimals-to-integer
+- property: decisionPrecisionTightening
+  value: decimal-38-9-to-contextual-precision
+- property: decisionSparseThresholdColumns
+  value: retained-nullable-high-null
+- property: decisionDroppedMetadata
+  value: three-airbyte-columns-excluded

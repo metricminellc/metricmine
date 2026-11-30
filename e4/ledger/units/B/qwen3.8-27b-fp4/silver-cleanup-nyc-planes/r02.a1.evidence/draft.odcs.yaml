@@ -1,0 +1,149 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T06:45:20.797000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_planes
+name: Silver nyc planes
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver table of New York City general-aviation aircraft, one row per tail number,
+    cleaned from the bronze Airbyte extract of the NYC open-data aircraft dataset. Feeds downstream
+    analytics on fleet composition, aircraft age, engine type, and seat capacity for the NYC
+    airspace.
+  usage: Read one row per aircraft via tailnum. Filter is_rotorcraft = true to isolate rotary-wing
+    aircraft; filter year IS NULL (70 rows, 2.11%) to exclude aircraft of unknown manufacture
+    year; filter speed IS NULL (3299 rows, 99.31%) to exclude the sparse cruise-speed field
+    when computing speed statistics. All numeric columns (year, engines, seats, speed) are
+    INTEGER after the silver cast.
+  limitations: Cleanup dropped three Airbyte capture-tool columns (_airbyte_raw_id, _airbyte_extracted_at,
+    _airbyte_meta). The speed column is 99.31% null (only 23 of 3322 aircraft have a recorded
+    value) and is essentially a sparsely populated attribute rather than a reliable measure.
+    The year column has 70 unknown values (2.11%) that are retained as NULL rather than imputed.
+    No row was dropped; no value was imputed.
+schema:
+- name: silver_nyc_planes
+  physicalName: silver_nyc_planes
+  logicalType: object
+  physicalType: table
+  description: Silver table of New York City general-aviation aircraft, one row per tail number,
+    cleaned from the bronze Airbyte extract of the NYC open-data aircraft dataset. Feeds downstream
+    analytics on fleet composition, aircraft age, engine type, and seat capacity for the NYC
+    airspace.
+  properties:
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: 3322 distinct values across 3322 rows with 0 nulls; samples such as N10156
+      and N102UW confirm US aircraft registration identifiers that uniquely define one record.
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 70 nulls (null_rate 2.11%); all 10 samples are integral values (min 1956.0,
+      max 2013.0), justifying cast from DECIMAL(38,9) to INTEGER while retaining the 70 unknown-year
+      rows.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 3 distinct values (Fixed wing multi engine, Fixed wing single engine, Rotorcraft)
+      with 0 nulls; categorical aircraft class kept as-is.
+  - name: manufacturer
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 35 distinct values with 0 nulls; samples like AGUSTA SPA and BOEING confirm
+      free-text manufacturer names.
+  - name: model
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 127 distinct values with 0 nulls; samples like 172E, 310Q, and 210-5(205)
+      confirm alphanumeric model designators.
+  - name: engines
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: 4 distinct values (1.0, 2.0, 3.0, 4.0) with 0 nulls; all integral, justifying
+      cast from DECIMAL(38,9) to INTEGER.
+  - name: seats
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: 48 distinct values (min 2.0, max 450.0) with 0 nulls; all samples integral,
+      justifying cast from DECIMAL(38,9) to INTEGER.
+  - name: speed
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 3299 of 3322 rows null (null_rate 99.31%); the 23 non-null values range 90
+      to 432, all integral, justifying cast to INTEGER while retaining the sparsely populated
+      nulls.
+  - name: engine
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 6 distinct values (4 Cycle, Reciprocating, Turbo-fan, Turbo-jet, Turbo-prop,
+      Turbo-shaft) with 0 nulls; categorical engine type kept as-is.
+  - name: is_rotorcraft
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: Derived from type where 1 of 3 distinct values is 'Rotorcraft' (null_rate
+      0.0 on source); boolean flag simplifies downstream filtering of rotary-wing aircraft.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (tailnum) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT tailnum
+        FROM silver.silver_nyc_planes
+        GROUP BY tailnum
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:d775f9080fcb9731f1489bfc4933efc20b764c7dff57f90224131c77ea50b3f5
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-observed
+- property: decisionGrain
+  value: tailnum
+- property: decisionNullYear
+  value: retained-nullable
+- property: decisionNullSpeed
+  value: retained-sparsely-populated
+- property: decisionMetadataDropped
+  value: excluded-capture-artifacts
+- property: decisionCastNumeric
+  value: decimal-to-integer

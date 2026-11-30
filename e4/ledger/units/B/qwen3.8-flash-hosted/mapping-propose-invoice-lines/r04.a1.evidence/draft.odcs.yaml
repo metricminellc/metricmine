@@ -1,0 +1,127 @@
+# Draft proposed by gold-mapping-proposer v0.1.0 at 2026-11-29T12:14:38.489000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: gold_invoice_lines_mapping
+name: Gold mapping, invoice_lines category
+version: 1.2.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: This mapping declares the gold invoice_lines fact category, its time column, transaction
+    grain, field roles, and degenerate line identity for consumption by the deterministic
+    modeling engine.
+  usage: The proposal is rendered into an ODCS mapping contract draft, validated against the
+    frozen mapping-contract schema, linted, and reviewed by a human before the modeling engine
+    consumes it.
+  limitations: The mapping does not define physical models, filters, quality rules, ownership,
+    or service levels, and it leaves cancellation exclusion and customer_id null handling
+    to downstream consumers.
+schema:
+- name: invoice_lines
+  logicalType: object
+  physicalType: mapping
+  description: Each row represents one invoice line for a stock code on an invoice, including
+    cancellations and returns indicated by negative quantity samples, timestamped by invoiced_at.
+  entityGroup: invoice_lines
+  sourceTable: silver.silver_invoice_lines
+  timeColumn: invoiced_at
+  timeGrain: minute
+  grain:
+    type: transaction
+    degenerateIdentifiers:
+    - source: derived
+      name: invoice_line_identity
+      derivation: canonical-key-v2
+      of:
+      - invoice_id
+      - stock_code
+      - quantity
+      - unit_price
+      - is_cancellation
+  properties:
+  - name: invoice_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Invoice identifier sampled as 489434, 489435, and 489436, grouping line events
+      by invoice.
+  - name: is_cancellation
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    mappingRole: dimension
+    description: Cancellation flag with only false and true distinct values, used to distinguish
+      cancellation lines from ordinary lines.
+  - name: stock_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Stock code identifier sampled as 10002, 10002R, and 10080, identifying the
+      product line on an invoice.
+  - name: product_description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Product name sampled as "*USB Office Glitter Lamp" and "11 PC CERAMIC TEA
+      SET POLKADOT", with 228 null rows making it nullable where descriptions are missing.
+  - name: quantity
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: measure
+    description: Quantity sampled at negative values such as -1395 and -1043 and ranging to
+      5184, so it is added or compared across invoice lines.
+  - name: invoiced_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: time
+    description: Event timestamp sampled from 2009-12-01T07:45:00 to 2009-12-23T16:58:00,
+      providing the minute-grained time for each invoice line.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(10,2)
+    required: true
+    mappingRole: measure
+    description: Unit price sampled as 0.0, 0.04, and 0.06 and ranging to 1998.49, so it is
+      a monetary measure compared across invoice lines.
+  - name: customer_id
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Customer identifier sampled as 12346, 12349, and 12358, but nullable with
+      13446 null rows at null_rate 0.300664, likely for anonymous sales.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Country label sampled as Australia, Austria, and Belgium, providing a geographic
+      dimension for invoice lines.
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: gold
+customProperties:
+- property: proposedBy
+  value: gold-mapping-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:e65bee8117b65958b8c4741b43509ece19a581dd1d6bad9a7e1da9b67b0b5fcd
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: propose

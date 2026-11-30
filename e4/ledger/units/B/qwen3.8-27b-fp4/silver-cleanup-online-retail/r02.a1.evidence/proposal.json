@@ -1,0 +1,166 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0, distinct_count 2,330; samples are sequential numeric strings (489434–489443) identifying each invoice. Retained as the leading grain key.",
+      "required": true,
+      "source_column": "invoice",
+      "target_name": "invoice"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0, distinct_count 3,141; samples include letter-suffixed codes (10002R, 10123C, 10123G) so the column must remain VARCHAR to preserve the alphabetic suffix. Part of the grain.",
+      "required": true,
+      "source_column": "stockcode",
+      "target_name": "stockcode"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.005041 (228 nulls of 45,228 rows); samples are product names with occasional leading/trailing whitespace. Retained nullable.",
+      "required": false,
+      "source_column": "description",
+      "target_name": "description"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "Source DECIMAL(38,9), 233 distinct values, min −1395.0, max 5184.0; all ten samples are whole numbers, justifying a cast to INTEGER. Negative values denote returns.",
+      "required": true,
+      "source_column": "quantity",
+      "target_name": "quantity"
+    },
+    {
+      "action": "cast",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Source VARCHAR, 2,004 distinct values, null_rate 0.0; all ten samples are ISO-formatted 'YYYY-MM-DD HH:MM:SS' strings (e.g. 2009-12-01 07:45:00), supporting a safe cast to TIMESTAMP. Part of the grain.",
+      "required": true,
+      "source_column": "invoicedate",
+      "target_name": "invoicedate"
+    },
+    {
+      "action": "cast",
+      "logical_type": "number",
+      "null_handling": "not_applicable",
+      "physical_type": "DECIMAL(10,2)",
+      "rationale": "Source DECIMAL(38,9), 295 distinct values, min 0.0, max 1998.49; samples show at most two decimal places (0.04, 0.18, 1998.49), so the column is narrowed to DECIMAL(10,2).",
+      "required": true,
+      "source_column": "price",
+      "target_name": "price"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "Source DECIMAL(38,9), 1,045 distinct values, min 12346.0, max 18287.0; all samples are integral, justifying INTEGER. null_rate 0.29778 (13,468 nulls) reflects anonymous or in-store purchases; retained nullable.",
+      "required": false,
+      "source_column": "customer_id",
+      "target_name": "customer_id"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0, 24 distinct values (Australia, EIRE, France, …); a small closed set of country names. Kept as VARCHAR.",
+      "required": true,
+      "source_column": "country",
+      "target_name": "country"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "is_airbyte_metadata true; 45,228 distinct UUIDs are capture-tool identifiers with no business meaning. Dropped.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "is_airbyte_metadata true; 2 distinct timestamps (2026-07-27T10:24:46–47) mark the extraction batch, not business time. Dropped.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "is_airbyte_metadata true; single distinct value '{}' is an empty capture metadata envelope. Dropped.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "45,228 rows with duplicate_row_rate 0.011188 (≈ 506 exact-duplicate rows) are collapsed to one row per (invoice, stockcode, invoicedate) key. The 1.12 % rate confirms repeated identical lines landed in bronze.",
+      "value": "deduped-on-grain"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "The table is a retail line-item record. invoice (2,330 distinct) + stockcode (3,141 distinct) + invoicedate (2,004 distinct) together identify a single purchase event; no single column is unique, and the combination is the smallest set that plausibly keys one row.",
+      "value": "invoice-stockcode-invoicedate"
+    },
+    {
+      "key": "decisionAirbyteMetadataDropped",
+      "rationale": "Three columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta) carry is_airbyte_metadata true and are removed; they are Airbyte capture-tool fields, never business columns.",
+      "value": "excluded-as-capture-artifacts"
+    },
+    {
+      "key": "decisionQuantityCast",
+      "rationale": "DECIMAL(38,9) with 233 distinct values, min −1395.0, max 5184.0; all ten samples are whole numbers, so the column is cast to INTEGER.",
+      "value": "decimal-to-integer"
+    },
+    {
+      "key": "decisionInvoicedateCast",
+      "rationale": "VARCHAR with 2,004 distinct values; all ten samples are 'YYYY-MM-DD HH:MM:SS' strings, supporting a cast to TIMESTAMP.",
+      "value": "varchar-to-timestamp"
+    },
+    {
+      "key": "decisionPriceCast",
+      "rationale": "DECIMAL(38,9) with 295 distinct values, min 0.0, max 1998.49; samples show at most two decimal places, so the column is narrowed to DECIMAL(10,2) for storage efficiency.",
+      "value": "decimal-to-decimal-10-2"
+    },
+    {
+      "key": "decisionCustomerIdNullable",
+      "rationale": "null_rate 0.29778 (13,468 of 45,228 rows) ≈ 30 % of line items lack a customer, consistent with anonymous walk-in sales. Retained as nullable INTEGER; no imputation applied.",
+      "value": "retained-nullable"
+    }
+  ],
+  "dedupe_keys": [
+    "invoice",
+    "stockcode",
+    "invoicedate"
+  ],
+  "dedupe_strategy": "exact_duplicates",
+  "grain_keys": [
+    "invoice",
+    "stockcode",
+    "invoicedate"
+  ],
+  "limitations": "Three Airbyte capture columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta) were dropped. Approximately 1.12 % of rows were exact duplicates and have been collapsed. customer_id is null in ≈ 30 % of rows and is retained as nullable; no imputation was applied. description is null in ≈ 0.5 % of rows. Type-cast confidence rests on the profiler's ten-sample window per column; the invoicedate and quantity casts are validated by the samples and min/max shown but a full-population scan is recommended before production.",
+  "purpose": "Silver line-item table for the Online Retail II dataset. Each row is one product purchased or returned on one invoice at one point in time. Feeds revenue analytics, product-mix reporting, return-rate tracking, and customer-spend rollups.",
+  "target_table": "silver_online_retail_ii",
+  "usage": "Read as one row per (invoice, stockcode, invoicedate) grain. Join to a customer dimension on customer_id when the value is non-null (≈ 70 % of rows carry a customer). Filter quantity < 0 to isolate return/credit lines. Price is in the source currency with two decimal places. Country is a small closed set (24 values) suitable for direct grouping."
+}

@@ -1,0 +1,98 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T06:36:44.145000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_airlines
+name: Silver nyc airlines
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'Silver carrier dimension for the NYC airlines dataset: one row per reporting carrier,
+    mapping the two-letter IATA carrier code to the airline''s full name. It feeds downstream
+    flight joins that resolve a carrier code to a human-readable airline name.'
+  usage: Read one row per carrier and join on carrier as the grain key; airline_name is the
+    display label and carrier is the stable code. Both columns are fully populated, so no
+    null filtering or placeholder handling is needed before joining; consumers that need only
+    carriers present in a given period should still drive from the flight table and left-join
+    this dimension.
+  limitations: 'Cleanup was limited to dropping three Airbyte capture columns and one rename:
+    bronze held only 16 rows (dataset.row_count 16) with dataset.duplicate_row_rate 0.0, so
+    no dedupe or clock-drift handling was applied or needed. No null rates were above 0.0,
+    so no sparse column, imputation, or null-policy caveat arises; carrier codes were left
+    as free text because the profile shows no reference list to validate them against.'
+schema:
+- name: silver_nyc_airlines
+  physicalName: silver_nyc_airlines
+  logicalType: object
+  physicalType: table
+  description: 'Silver carrier dimension for the NYC airlines dataset: one row per reporting
+    carrier, mapping the two-letter IATA carrier code to the airline''s full name. It feeds
+    downstream flight joins that resolve a carrier code to a human-readable airline name.'
+  properties:
+  - name: carrier
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Two-letter IATA carrier code with 16 distinct values over 16 bronze rows,
+      null_count 0 and null_rate 0.0 (samples '9E', 'AA', 'AS', 'B6'), so it is kept as text
+      and marked required.
+  - name: airline_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Full airline name with 16 distinct values, null_count 0 and null_rate 0.0
+      (samples 'AirTran Airways Corporation', 'Alaska Airlines Inc.', 'American Airlines Inc.');
+      renamed to airline_name because a bare 'name' column is ambiguous once the table leaves
+      bronze.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (carrier) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT carrier
+        FROM silver.silver_nyc_airlines
+        GROUP BY carrier
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:563ce524575653bb56c6486fca096627efd990b3d17b0b48912886100b1cda22
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-zero-duplicate-rate
+- property: decisionGrain
+  value: one-row-per-carrier
+- property: decisionAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionAirlineNameRename
+  value: renamed-to-airline-name
+- property: decisionNullHandling
+  value: fully-populated-columns-required

@@ -1,0 +1,98 @@
+{
+  "aggregations": [],
+  "category_description": "One row of this fact is one invoice line: a single stock code billed on a single invoice at a single invoiced_at minute, identified by invoice_id together with stock_code, carrying the ordered quantity and the unit price together with the invoice's cancellation flag and customer geography.",
+  "category_name": "invoice_lines",
+  "degenerate_identifiers": [
+    {
+      "name": "invoice_line_identity",
+      "of": [
+        "invoice_id",
+        "stock_code"
+      ],
+      "source": "derived"
+    }
+  ],
+  "entity_group": "invoice_lines",
+  "fields": [
+    {
+      "description": "Invoice number that groups the lines of one billing document, with 2,330 distinct values such as 489434 and 489435 across 44,721 rows, so it labels the transaction rather than measuring it.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "invoice_id",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Flag marking whether the invoice is a cancellation, with exactly the two distinct values false and true and no nulls, so it is a dimension consumers filter on.",
+      "logical_type": "boolean",
+      "mapping_role": "dimension",
+      "name": "is_cancellation",
+      "physical_type": "BOOLEAN",
+      "required": true
+    },
+    {
+      "description": "Product stock code identifying the item sold, with 3,141 distinct codes such as 10002 and 10002R, so it is a dimension and part of the line identity.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "stock_code",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Free-text product name such as '*USB Office Glitter Lamp', nullable with 228 nulls (null_rate 0.005098) because some stock codes carry no description on the line.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "product_description",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Number of units on the line, ranging from -1,395 to 5,184 with negative samples such as -1395 and -1043 reflecting returns or cancellations, so it is the primary additive measure of the category.",
+      "logical_type": "integer",
+      "mapping_role": "measure",
+      "name": "quantity",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Timestamp at which the invoice line was raised, with samples resolving to the minute (2009-12-01T07:45:00 through 2009-12-23T16:58:00) and no nulls, so it timestamps every event.",
+      "logical_type": "date",
+      "mapping_role": "time",
+      "name": "invoiced_at",
+      "physical_type": "TIMESTAMP",
+      "required": true
+    },
+    {
+      "description": "Unit price of the stock code on the line, profiled from 0.00 to 1,998.49 with samples such as 0.04 and 0.18, so it is a numeric measure compared across lines rather than added blindly.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "unit_price",
+      "physical_type": "DECIMAL(10,2)",
+      "required": true
+    },
+    {
+      "description": "Customer identifier stored as a number, with 1,045 distinct values such as 12346 and 13,446 nulls (null_rate 0.300664) on lines without a registered customer, so it is a nullable identifier dimension, not a measure.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "customer_id",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Country associated with the invoice, with 24 distinct values such as Australia and Austria and no nulls, so it is a geographic dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "country",
+      "physical_type": "VARCHAR",
+      "required": true
+    }
+  ],
+  "grain_rationale": "One source row is one invoice line, so the category is a transaction grain: row_count is 44,721 and duplicate_row_rate is 0.0, meaning the source carries no exact duplicate rows to absorb or roll up. No single column is unique on its own — invoice_id has only 2,330 distinct values and stock_code 3,141 against 44,721 rows, so both repeat across lines — therefore the identity is derived from the ordered tuple (invoice_id, stock_code), the combination that names a billing line, and deterministic code computes it over exactly that tuple.",
+  "grain_type": "transaction",
+  "limitations": "This mapping deliberately does not filter rows: cancelled lines remain in the fact and consumers must exclude them via is_cancellation, and negative quantities from returns and cancellations remain as profiled (samples -1395 and -1043), so net measures depend on consumer intent. It declares no quality rules, transformations, derived columns, or aggregation beyond the identity tuple, and it leaves the 30.07% of lines with a null customer_id and the 228 lines with a null product_description as nullable values that consumers must handle in their own joins rather than resolving here.",
+  "purpose": "This mapping declares how the silver invoice-line table enters the gold unified event star as the invoice_lines category: which column timestamps the event and at minute grain, that one row is one transaction line identified by the derived tuple (invoice_id, stock_code), and which columns are measures versus dimensions. It is consumed by the deterministic modeling engine, which renders the gold fact and its dimension references from the contract, together with the human reviewer who approves the draft.",
+  "source_table": "silver.silver_invoice_lines",
+  "time_column": "invoiced_at",
+  "time_grain": "minute",
+  "usage": "The mapping contract is rendered from this proposal, checked against the frozen mapping-contract schema and the datacontract lint gate, and reviewed and edited by a human before approval; once approved it is the sole input the modeling engine uses to emit the gold models, and nothing in it executes against the data on its own."
+}

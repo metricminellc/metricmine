@@ -1,0 +1,165 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Aircraft registration with null_rate 0.0 and distinct_count 3322 equal to the 3322-row table; samples (N10156, N102UW, …) confirm free-text registration strings. Unique per row, so it anchors the declared grain.",
+      "required": true,
+      "source_column": "tailnum",
+      "target_name": "tailnum"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "Landed as DECIMAL(38,9) with null_rate 0.021072 (70 nulls of 3322 rows); all 10 samples are whole numbers in the 1956–2013 range, supporting a cast to INTEGER. Retained as nullable because 2.1% of aircraft lack a manufacture year.",
+      "required": false,
+      "source_column": "year",
+      "target_name": "year"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Aircraft category with null_rate 0.0 and 3 distinct values: 'Fixed wing multi engine', 'Fixed wing single engine', 'Rotorcraft'. Used as-is for filtering by airframe class.",
+      "required": true,
+      "source_column": "type",
+      "target_name": "type"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Manufacturer name with null_rate 0.0 and distinct_count 35; samples include 'AGUSTA SPA', 'AIRBUS', 'BEECH', 'BOEING'. Retained as-is for lookup and grouping.",
+      "required": true,
+      "source_column": "manufacturer",
+      "target_name": "manufacturer"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Aircraft model with null_rate 0.0 and distinct_count 127; samples such as '172E', '210-5(205)', '550' confirm heterogeneous text (numeric, alphanumeric, parenthetical). Retained as VARCHAR because no single cast fits all shapes.",
+      "required": true,
+      "source_column": "model",
+      "target_name": "model"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "Landed as DECIMAL(38,9) with null_rate 0.0; all 4 distinct values (1.0, 2.0, 3.0, 4.0) are whole numbers, supporting a cast to INTEGER for engine count.",
+      "required": true,
+      "source_column": "engines",
+      "target_name": "engines"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "Landed as DECIMAL(38,9) with null_rate 0.0; samples are whole numbers from 2 to 450 (distinct_count 48), supporting a cast to INTEGER for passenger/cargo seat count.",
+      "required": true,
+      "source_column": "seats",
+      "target_name": "seats"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "Landed as DECIMAL(38,9) with null_rate 0.993076 (3 299 of 3 322 rows null); the 13 non-null distinct values are all integral (90–432 knots), supporting a cast to INTEGER. Sparsely populated—retained as nullable so the 23 populated rows remain queryable.",
+      "required": false,
+      "source_column": "speed",
+      "target_name": "speed"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Engine type with null_rate 0.0 and 6 distinct values: '4 Cycle', 'Reciprocating', 'Turbo-fan', 'Turbo-jet', 'Turbo-prop', 'Turbo-shaft'. Retained as-is for propulsion-class filtering.",
+      "required": true,
+      "source_column": "engine",
+      "target_name": "engine"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Airbyte capture identifier (is_airbyte_metadata true, distinct_count 3322); a pipeline-internal UUID with no business meaning, dropped from silver.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Airbyte extraction timestamp (is_airbyte_metadata true, single value 2026-09-02T23:26:22 across all 3 322 rows); a capture artifact, dropped from silver.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Airbyte metadata JSON (is_airbyte_metadata true, single distinct value '{}'); an empty capture envelope, dropped from silver.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionGrain",
+      "rationale": "tailnum has distinct_count 3322 equal to row_count 3322 and null_rate 0.0, so each row is one aircraft registration; no composite key is needed.",
+      "value": "tailnum-unique"
+    },
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "duplicate_row_rate is 0.0 across all 3 322 rows, so no exact-duplicate removal is required; dedupe_strategy is set to none.",
+      "value": "none-present"
+    },
+    {
+      "key": "decisionCastIntegral",
+      "rationale": "year, engines, seats, and speed all landed as DECIMAL(38,9) with whole-number samples and distinct values (e.g. year 1956–2013, engines 1–4, seats 2–450, speed 90–432); each is cast to INTEGER in silver.",
+      "value": "decimal-to-integer"
+    },
+    {
+      "key": "decisionSparseSpeed",
+      "rationale": "speed has null_rate 0.993076 (3 299 of 3 322 rows null); the 23 populated rows carry useful cruise-speed data, so the column is retained as nullable rather than dropped.",
+      "value": "retained-nullable"
+    },
+    {
+      "key": "decisionYearNulls",
+      "rationale": "year has null_rate 0.021072 (70 rows); the missing manufacture year does not invalidate the row, so the column is nullable with retain_null.",
+      "value": "retained-nullable"
+    },
+    {
+      "key": "decisionDropAirbyte",
+      "rationale": "_airbyte_raw_id, _airbyte_extracted_at, and _airbyte_meta carry is_airbyte_metadata true; all three are dropped as pipeline-internal columns with no business semantics.",
+      "value": "excluded-as-capture-artifacts"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "tailnum"
+  ],
+  "limitations": "Cruise speed is sparsely populated: null_rate 0.993076 means 3 299 of 3 322 rows have no speed value, so speed-based filters will exclude the vast majority of the table. Manufacture year is null for 70 rows (2.1%). Model strings are heterogeneous (numeric, alphanumeric, parenthetical) and were not normalized; consumers should treat model as a free-text label, not a code. No exact duplicates existed in bronze (duplicate_row_rate 0.0), so no deduplication was performed.",
+  "purpose": "Silver registry of New York City–area aircraft (tailnum, airframe type, manufacturer, model, engine count and type, seat count, cruise speed, manufacture year). Feeds downstream analytics that join flights, de-icing, or ownership data back to the static aircraft attributes.",
+  "target_table": "silver_nyc_planes",
+  "usage": "One row per aircraft registration (tailnum). Join on tailnum for any flight-level dataset. Filter by type or engine for propulsion-class analysis. Note that speed is populated for only ~0.7% of rows (23 of 3 322) and year is missing for ~2.1%; guard against nulls in those two columns. The column 'type' is a SQL reserved word—quote it in queries where your engine requires it."
+}

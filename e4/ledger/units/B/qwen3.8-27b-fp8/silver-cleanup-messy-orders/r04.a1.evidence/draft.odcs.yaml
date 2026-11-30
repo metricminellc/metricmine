@@ -1,0 +1,196 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T10:55:03.878000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_order_lines
+name: Silver order lines
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver order-line-item table cleaned from the legacy POS system (bronze.messy_orders).
+    Each row represents one product or charge line within a customer order, identified by
+    order_id and line_no. This table feeds downstream order analysis, revenue reporting, and
+    customer-level aggregations.
+  usage: Read one row as one order line. Filter cancelled orders with WHERE is_cancelled =
+    TRUE. Note that qty is a string that may contain non-numeric text; ship_date is a string
+    with mixed formats and a placeholder value; customer_email is null for roughly 97% of
+    rows; and is_gift uses four text variants ('Y', 'N', 'yes', 'no') rather than a boolean.
+    Consumers should apply their own normalisation for these fields before numeric aggregation
+    or date arithmetic.
+  limitations: Dropped three Airbyte metadata columns (_airbyte_raw_id, _airbyte_extracted_at,
+    _airbyte_meta) as capture artifacts. Removed approximately 8% exact-duplicate rows (400
+    of 5,000). Could not normalise ship_date (six-plus incompatible formats plus 'TBD'), qty
+    (contains the word 'three'), is_gift (four text variants), or status casing (mixed upper/lower)
+    with a deterministic type cast; these are retained as VARCHAR for downstream processing.
+    customer_email is null in 97% of rows and notes in 61%, so joins or aggregations on those
+    fields will be sparse.
+schema:
+- name: silver_order_lines
+  physicalName: silver_order_lines
+  logicalType: object
+  physicalType: table
+  description: Silver order-line-item table cleaned from the legacy POS system (bronze.messy_orders).
+    Each row represents one product or charge line within a customer order, identified by
+    order_id and line_no. This table feeds downstream order analysis, revenue reporting, and
+    customer-level aggregations.
+  properties:
+  - name: order_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Renamed from 'Order ID' to snake_case; 4,000 distinct values across 5,000
+      rows with 0 nulls (null_rate 0.0). Samples show a consistent 'ORD-' prefix followed
+      by sequential digits.
+  - name: line_no
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: Renamed from CamelCase 'LineNo'; 7 distinct integer values (min 1, max 7)
+      with 0 nulls. Identifies the sequential line within an order.
+  - name: sku
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 320 distinct values with 0 nulls; samples include numeric codes ('10002'),
+      alphanumeric codes ('84029E'), and descriptive text ('BANK CHARGES', 'DOT'), so the
+      column is retained as a string.
+  - name: qty
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Landed as VARCHAR with 41 distinct values and 10 nulls (null_rate 0.002);
+      samples mix numeric strings ('-3', '10'), a decimal ('2.0'), and non-numeric text ('three'),
+      so the column is kept as text rather than cast.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(10,2)
+    required: true
+    description: Landed as DECIMAL(38,9) with 212 distinct values (min -5.0, max 1250.0) and
+      0 nulls; all 10 samples are clean two-decimal-or-fewer values, supporting a safe cast
+      to DECIMAL(10,2) for standard price storage.
+  - name: order_ts
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: Landed as VARCHAR with 1,880 distinct values and 0 nulls; all 10 samples
+      follow the ISO pattern 'YYYY-MM-DD HH:MM:SS' (e.g. '2024-01-05 09:15:00'), justifying
+      a cast to TIMESTAMP.
+  - name: ship_date
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 44 distinct values with 1,320 nulls (null_rate 0.264); samples show at least
+      six incompatible formats ('01/07/2024', '07.01.2024', '2024-01-07', '2024-1-9', 'Jan
+      9 2024'), an empty string, and the placeholder 'TBD', so the column is retained as text
+      pending a downstream parse rule.
+  - name: customer_email
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 140 distinct values with 4,850 nulls (null_rate 0.97); the column is sparsely
+      populated, so it is retained as a nullable string for the small fraction of rows that
+      do carry an email.
+  - name: notes
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 2,100 distinct free-text values with 3,050 nulls (null_rate 0.61); the column
+      is sparsely populated and contains varied delivery instructions, so it is retained as
+      a nullable string with values left unmodified.
+  - name: status
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 5 distinct values ('CANCELLED', 'Shipped', 'cancelled', 'pending', 'shipped')
+      with 0 nulls; inconsistent casing is retained as-is so consumers can filter case-insensitively
+      or use the derived is_cancelled flag.
+  - name: is_gift
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 4 distinct values ('Y', 'N', 'yes', 'no') with 60 nulls (null_rate 0.012);
+      the mixed text representations are not a standard SQL cast target, so the column is
+      kept as a nullable string.
+  - name: source_system
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Single distinct value 'legacy_pos' with 0 nulls across all 5,000 rows; retained
+      as a provenance tag indicating every row originates from the legacy point-of-sale system.
+  - name: is_cancelled
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: 'Derived boolean flag: TRUE when status (case-insensitive) matches ''cancelled''
+      or ''CANCELLED'', FALSE otherwise; the 5 distinct status values show two cancelled variants,
+      making this a useful filter for consumers.'
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (order_id, line_no) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT order_id, line_no
+        FROM silver.silver_order_lines
+        GROUP BY order_id, line_no
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:d1da76a822e52f615a30282b009dcd11643e0c6a9a98c3ff0dcaaa057b946286
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: removed-on-order-line
+- property: decisionGrain
+  value: order-line-item
+- property: decisionSkuAsText
+  value: retained-varchar
+- property: decisionQtyAsText
+  value: retained-varchar
+- property: decisionShipDateAsText
+  value: retained-varchar-pending-parse
+- property: decisionStatusCaseInconsistency
+  value: retained-as-is
+- property: decisionIsGiftAsText
+  value: retained-varchar
+- property: decisionUnitPriceCast
+  value: decimal-38-9-to-10-2
+- property: decisionOrderTsCast
+  value: varchar-to-timestamp
+- property: decisionSparseCustomerEmail
+  value: retained-nullable
+- property: decisionSparseNotes
+  value: retained-nullable
+- property: decisionDroppedAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionDerivedIsCancelled
+  value: case-insensitive-flag

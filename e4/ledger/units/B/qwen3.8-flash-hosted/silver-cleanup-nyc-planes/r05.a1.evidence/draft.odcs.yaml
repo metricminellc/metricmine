@@ -1,0 +1,146 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T14:13:16.967000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_planes
+name: Silver nyc planes
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: This proposal cleans bronze.nyc_planes into a silver aircraft reference table intended
+    to support flight analytics, aircraft-type reporting, and dimension joins keyed by tail
+    number.
+  usage: Read one row per tailnum, use is_rotorcraft when filtering rotorcraft records, and
+    treat year and speed as nullable attributes. Consumers should remember that speed is very
+    sparse and that capture-tool metadata has been removed.
+  limitations: The cleanup preserves year null_rate 0.021072 and speed null_rate 0.993076
+    instead of imputing missing values. DECIMAL columns were cast to INTEGER only because
+    observed samples and distinct values are integral, and exact duplicate rows were not observed
+    at duplicate_row_rate 0.0, so no deduplication rule was needed for bronze rows.
+schema:
+- name: silver_nyc_planes
+  physicalName: silver_nyc_planes
+  logicalType: object
+  physicalType: table
+  description: This proposal cleans bronze.nyc_planes into a silver aircraft reference table
+    intended to support flight analytics, aircraft-type reporting, and dimension joins keyed
+    by tail number.
+  properties:
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: The profile shows null_rate 0.0 and distinct_count 3322, equal to row_count
+      3322, so tail numbers are complete and uniquely identify aircraft records.
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: The profile shows null_rate 0.021072 with null_count 70, so nulls are retained.
+      All samples and the min/max (1956.0, 2013.0) are integral, supporting a DECIMAL to INTEGER
+      cast.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 'The profile shows null_rate 0.0 and only 3 distinct aircraft classes: Fixed
+      wing multi engine, Fixed wing single engine, and Rotorcraft.'
+  - name: manufacturer
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: The profile shows null_rate 0.0 and distinct_count 35, with samples including
+      AIRBUS, BEECH, and BOEING, so manufacturer text is complete and retained.
+  - name: model
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: The profile shows null_rate 0.0 and distinct_count 127, with samples including
+      150, 172E, and 206B, so model text is complete and retained.
+  - name: engines
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: The profile shows null_rate 0.0 and distinct_values 1.0 through 4.0, so the
+      engine count is integral and safe to cast to INTEGER.
+  - name: seats
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: The profile shows null_rate 0.0, min 2.0, max 450.0, and integral samples,
+      so seat counts are safe to cast to INTEGER.
+  - name: speed
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: The profile shows null_rate 0.993076 with null_count 3299, so speed is sparsely
+      populated and nulls are retained. The listed distinct_values are integral, supporting
+      a DECIMAL to INTEGER cast.
+  - name: engine
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: The profile shows null_rate 0.0 and only 6 distinct engine categories, including
+      Turbo-fan, Turbo-jet, and Turbo-prop, so engine text is complete and retained.
+  - name: is_rotorcraft
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: Derived from type, whose distinct_values include Rotorcraft alongside fixed-wing
+      values. Because type has null_rate 0.0, the boolean flag can be deterministically populated.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (tailnum) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT tailnum
+        FROM silver.silver_nyc_planes
+        GROUP BY tailnum
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:d775f9080fcb9731f1489bfc4933efc20b764c7dff57f90224131c77ea50b3f5
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionGrain
+  value: tailnum-grain
+- property: decisionExactDuplicates
+  value: no-observed-exact-duplicates
+- property: decisionStrictCasts
+  value: decimal-to-integer-where-integral
+- property: decisionNullYear
+  value: retained-nullable-year
+- property: decisionNullSpeed
+  value: retained-nullable-speed
+- property: decisionDerivedRotorcraftFlag
+  value: derived-rotorcraft-flag
+- property: decisionDroppedMetadata
+  value: excluded-as-capture-artifacts

@@ -1,0 +1,146 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T07:28:28.145000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_planes
+name: Silver planes
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: silver_planes is a cleaned aircraft dimension from bronze.nyc_planes that describes
+    each aircraft by tailnum, year, type, manufacturer, model, engine configuration, seats,
+    and speed. It feeds flight and aircraft analytics where tailnum-based joins and descriptive
+    plane attributes are needed.
+  usage: Read tailnum as the unique grain. Treat year and speed as nullable attributes, with
+    speed null for null_count=3299 rows and year null for null_count=70 rows; filter or coalesce
+    those attributes deliberately because no imputation was performed. Keep type and engine
+    as text categories, and note that no row-level deduplication is applied because duplicate_row_rate=0.0.
+  limitations: The cleanup excludes Airbyte metadata columns and cannot enforce business validity
+    beyond the profiled evidence. It retains nullable year null_rate=0.021072 and sparse speed
+    null_rate=0.993076 without imputation. The zero duplicate_row_rate=0.0 and tailnum uniqueness
+    on row_count=3322 should be measured against the warehouse before approval.
+schema:
+- name: silver_planes
+  physicalName: silver_planes
+  logicalType: object
+  physicalType: table
+  description: silver_planes is a cleaned aircraft dimension from bronze.nyc_planes that describes
+    each aircraft by tailnum, year, type, manufacturer, model, engine configuration, seats,
+    and speed. It feeds flight and aircraft analytics where tailnum-based joins and descriptive
+    plane attributes are needed.
+  properties:
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: tailnum has null_rate=0.0 and distinct_count=3322 equal to row_count=3322,
+      with sample_values such as N10156 and N102UW, supporting a required aircraft identifier.
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: year has null_count=70 and null_rate=0.021072, so nulls are retained; min=1956.0,
+      max=2013.0, and sample_values such as 1956.0 are integral, supporting a DECIMAL to INTEGER
+      cast.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: type has null_rate=0.0 and distinct_count=3 with distinct_values Fixed wing
+      multi engine, Fixed wing single engine, and Rotorcraft, so it is kept as a required
+      aircraft type description.
+  - name: manufacturer
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: manufacturer has null_rate=0.0 and distinct_count=35, with sample_values
+      such as AGUSTA SPA, AIRBUS, and BOEING, so it is kept as a required manufacturer name.
+  - name: model
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: model has null_rate=0.0 and distinct_count=127, with sample_values such as
+      150, 172E, and 172M, so it is kept as a required aircraft model name.
+  - name: engines
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: engines has null_rate=0.0 and distinct_values 1.0, 2.0, 3.0, and 4.0, all
+      integral, supporting a DECIMAL to INTEGER cast for engine count.
+  - name: seats
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: seats has null_rate=0.0, min=2.0, max=450.0, and integral sample_values such
+      as 2.0 and 4.0, supporting a DECIMAL to INTEGER cast.
+  - name: speed
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: speed has null_count=3299 and null_rate=0.993076, so it is sparsely populated
+      and retained nullable; distinct_values include 90.0 and 432.0, supporting an INTEGER
+      cast.
+  - name: engine
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: engine has null_rate=0.0 and distinct_count=6, with distinct_values including
+      Turbo-fan and Reciprocating, so it is kept as a required engine type description.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (tailnum) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT tailnum
+        FROM silver.silver_planes
+        GROUP BY tailnum
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:d775f9080fcb9731f1489bfc4933efc20b764c7dff57f90224131c77ea50b3f5
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionTableName
+  value: silver-planes
+- property: decisionDuplicateRows
+  value: none-observed
+- property: decisionGrain
+  value: tailnum-only
+- property: decisionNullYear
+  value: retained-nullable
+- property: decisionSparseSpeed
+  value: retained-nullable
+- property: decisionIntegerCasts
+  value: integral-decimal-cast
+- property: decisionAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionRecordKindFlags
+  value: none-needed

@@ -1,0 +1,85 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Two-letter IATA carrier codes (e.g. 9E, AA, DL); null_rate 0.0 and distinct_count 16 across 16 rows, so every row carries a unique, non-null code. This is the natural business key for the dimension.",
+      "required": true,
+      "source_column": "carrier",
+      "target_name": "carrier"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Full legal/operating airline name (e.g. 'Delta Air Lines Inc.'); null_rate 0.0, null_count 0, distinct_count 16 across 16 rows. One-to-one with carrier, so it is equally non-nullable.",
+      "required": true,
+      "source_column": "name",
+      "target_name": "name"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Airbyte capture artifact (is_airbyte_metadata: true); 16 UUIDs with no business meaning downstream.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Airbyte capture artifact (is_airbyte_metadata: true); single value 2026-09-02T23:26:17 across all 16 rows, recording only the extraction timestamp.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "Airbyte capture artifact (is_airbyte_metadata: true); contains only the empty object '{}' for all 16 rows, carrying no business information.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionGrain",
+      "rationale": "carrier has distinct_count 16 across row_count 16, making it a natural unique key. The table is a small reference dimension; one row per carrier code is the expected grain.",
+      "value": "carrier-as-single-key"
+    },
+    {
+      "key": "decisionNoDuplicates",
+      "rationale": "duplicate_row_rate is 0.0 across row_count 16, so no exact duplicate rows exist in bronze. No deduplication pass is required.",
+      "value": "none-detected"
+    },
+    {
+      "key": "decisionDroppedAirbyteColumns",
+      "rationale": "_airbyte_raw_id, _airbyte_extracted_at, and _airbyte_meta are all flagged is_airbyte_metadata: true. They carry ingestion tooling data (UUID, extraction timestamp, empty JSON) with no downstream business use and are dropped from silver.",
+      "value": "three-capture-artifacts-removed"
+    },
+    {
+      "key": "decisionDimensionShape",
+      "rationale": "After dropping metadata, the silver table retains exactly two columns (carrier, name), both with 16 distinct non-null values. This is a flat lookup dimension, not a fact table.",
+      "value": "two-column-reference-table"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "carrier"
+  ],
+  "limitations": "The table covers only the 16 carriers present at extraction time (row_count 16, duplicate_row_rate 0.0). If new carriers are added to the source system in later loads, this dimension will not include them until a refresh lands. Three Airbyte metadata columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta) were dropped; row-level lineage to the raw capture is therefore not available in silver.",
+  "purpose": "Reference dimension that maps the 16 IATA two-letter carrier codes appearing in NYC flight fact data to their full airline names. It exists so that downstream consumers can join on carrier to display a human-readable airline name instead of a code.",
+  "target_table": "silver_nyc_airlines",
+  "usage": "Join on carrier (one row per code) to enrich any flight or airport fact table with the airline name. Both columns are non-nullable; no filtering or flagging is required. Because the table is a closed list of 16 carriers, validate that any carrier code present in a fact table exists here before joining."
+}

@@ -1,0 +1,227 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T04:56:56.774000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_flights
+name: Silver nyc flights
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver table of NYC flight departures for 2013, derived from bronze nyc_flights
+    with capture metadata removed and numeric encodings cast to integers; it feeds punctuality,
+    route, and distance analysis at the scheduled-flight grain.
+  usage: Join or aggregate at the declared composite grain; dep_time, sched_dep_time, arr_time,
+    and sched_arr_time are HHMM-style integers, while time_hour is the UTC timestamp for the
+    scheduled hour. Consumers must filter explicitly for non-null departure and arrival metrics
+    and must not treat retained nulls as zero.
+  limitations: Covers 166,158 rows with duplicate_row_rate 0.0 and only months 1–6 of 2013
+    in the profile; all 22 bronze columns are accounted for, with three Airbyte capture columns
+    excluded. Nulls are retained without imputation, including dep_time at 0.029388, arr_time
+    at 0.0307, arr_delay and air_time at 0.032981, and tailnum at 0.009154, and the profile
+    carries no cancellation or diversion status.
+schema:
+- name: silver_nyc_flights
+  physicalName: silver_nyc_flights
+  logicalType: object
+  physicalType: table
+  description: Silver table of NYC flight departures for 2013, derived from bronze nyc_flights
+    with capture metadata removed and numeric encodings cast to integers; it feeds punctuality,
+    route, and distance analysis at the scheduled-flight grain.
+  properties:
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 4
+    description: Landed as DECIMAL(38,9) with 0 nulls and a single distinct value of 2013.0;
+      the integral sample supports a cast to INTEGER.
+  - name: month
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 5
+    description: Landed as DECIMAL(38,9) with 0 nulls and six distinct integral values from
+      1.0 to 6.0; the samples support a cast to INTEGER.
+  - name: day
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 6
+    description: Landed as DECIMAL(38,9) with 0 nulls and 31 distinct integral values from
+      1.0 to 31.0; the samples support a cast to INTEGER.
+  - name: dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Landed as DECIMAL(38,9) with 4,883 nulls (null_rate 0.029388), 1,291 distinct
+      values, and integral samples from 1.0 upward; the nulls are retained and the integral
+      values support a cast to INTEGER.
+  - name: sched_dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 7
+    description: Landed as DECIMAL(38,9) with 0 nulls and 969 distinct integral values from
+      500.0 to 2359.0; the samples support a cast to INTEGER.
+  - name: dep_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Landed as DECIMAL(38,9) with 4,883 nulls (null_rate 0.029388) and 469 distinct
+      integral values from -33.0 to 1301.0; nulls are retained and the values support a cast
+      to INTEGER.
+  - name: arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Landed as DECIMAL(38,9) with 5,101 nulls (null_rate 0.0307) and 1,392 distinct
+      integral values from 1.0 to 2400.0; nulls are retained and the samples support a cast
+      to INTEGER.
+  - name: sched_arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Landed as DECIMAL(38,9) with 0 nulls and 1,134 distinct integral values from
+      1.0 to 2359.0; the samples support a cast to INTEGER.
+  - name: arr_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Landed as DECIMAL(38,9) with 5,480 nulls (null_rate 0.032981) and 526 distinct
+      integral values from -86.0 to 1272.0; nulls are retained and the values support a cast
+      to INTEGER.
+  - name: carrier
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Landed as VARCHAR with 0 nulls and 16 distinct carrier codes such as 9E and
+      AA; keep as the string business key without recoding.
+  - name: flight
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: Landed as DECIMAL(38,9) with 0 nulls and 2,994 distinct integral flight numbers
+      from 1.0 to 8500.0; the samples support a cast to INTEGER.
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Landed as VARCHAR with 1,521 nulls (null_rate 0.009154) and 3,825 distinct
+      tail numbers such as N10156; retain the nulls because no replacement is available in
+      the profile.
+  - name: origin
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 3
+    description: Landed as VARCHAR with 0 nulls and three distinct airport codes EWR, JFK,
+      and LGA; keep as a required string dimension.
+  - name: dest
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Landed as VARCHAR with 0 nulls and 100 distinct destination codes such as
+      ABQ and ATL; keep as a required string dimension.
+  - name: air_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Landed as DECIMAL(38,9) with 5,480 nulls (null_rate 0.032981) and 484 distinct
+      integral values from 20.0 to 695.0; nulls are retained and the values support a cast
+      to INTEGER.
+  - name: distance
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Landed as DECIMAL(38,9) with 0 nulls and 203 distinct integral values from
+      80.0 to 4983.0; the samples support a cast to INTEGER.
+  - name: hour
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Landed as DECIMAL(38,9) with 0 nulls and 19 distinct integral values from
+      5.0 to 23.0; the samples support a cast to INTEGER.
+  - name: minute
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Landed as DECIMAL(38,9) with 0 nulls and 60 distinct integral values from
+      0.0 to 59.0; the samples support a cast to INTEGER.
+  - name: time_hour
+    logicalType: date
+    physicalType: TIMESTAMP WITH TIME ZONE
+    required: true
+    description: Landed as VARCHAR with 0 nulls and ISO-8601 sample values such as 2013-01-01T10:00:00Z;
+      the UTC Z designator supports a cast to TIMESTAMP WITH TIME ZONE.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (carrier, flight, origin, year, month, day,
+      sched_dep_time) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT carrier, flight, origin, year, month, day, sched_dep_time
+        FROM silver.silver_nyc_flights
+        GROUP BY carrier, flight, origin, year, month, day, sched_dep_time
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:49b479ac0612017571579cc02b0b7e592474551a14d3adff6e06c01139bdadce
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: no-duplicates-detected
+- property: decisionGrain
+  value: composite-scheduled-flight-key
+- property: decisionMetadataColumns
+  value: excluded-as-capture-artifacts
+- property: decisionIntegralDecimalCasts
+  value: integral-decimals-cast-to-integer
+- property: decisionTimeHourCast
+  value: iso-utc-text-cast-to-timestamptz
+- property: decisionCastPolicy
+  value: casts-supported-by-profile-samples
+- property: decisionFlaggedRecordKinds
+  value: none-derived
+- property: decisionDepTimeNulls
+  value: departure-metrics-retained-nullable
+- property: decisionArrivalNulls
+  value: arrival-metrics-retained-nullable
+- property: decisionTailnumNulls
+  value: tail-number-retained-nullable
+- property: decisionRowRetention
+  value: all-rows-retained

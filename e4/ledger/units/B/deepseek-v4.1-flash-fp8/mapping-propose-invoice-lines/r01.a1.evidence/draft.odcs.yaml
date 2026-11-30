@@ -1,0 +1,140 @@
+# Draft proposed by gold-mapping-proposer v0.1.0 at 2026-11-29T05:00:24.683000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: gold_invoice_lines_mapping
+name: Gold mapping, invoice_lines category
+version: 1.2.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'This mapping declares how the silver invoice-line table enters the gold unified
+    event star as the invoice_lines category: which column timestamps the event and at minute
+    grain, that one row is one transaction line identified by the derived tuple (invoice_id,
+    stock_code), and which columns are measures versus dimensions. It is consumed by the deterministic
+    modeling engine, which renders the gold fact and its dimension references from the contract,
+    together with the human reviewer who approves the draft.'
+  usage: The mapping contract is rendered from this proposal, checked against the frozen mapping-contract
+    schema and the datacontract lint gate, and reviewed and edited by a human before approval;
+    once approved it is the sole input the modeling engine uses to emit the gold models, and
+    nothing in it executes against the data on its own.
+  limitations: 'This mapping deliberately does not filter rows: cancelled lines remain in
+    the fact and consumers must exclude them via is_cancellation, and negative quantities
+    from returns and cancellations remain as profiled (samples -1395 and -1043), so net measures
+    depend on consumer intent. It declares no quality rules, transformations, derived columns,
+    or aggregation beyond the identity tuple, and it leaves the 30.07% of lines with a null
+    customer_id and the 228 lines with a null product_description as nullable values that
+    consumers must handle in their own joins rather than resolving here.'
+schema:
+- name: invoice_lines
+  logicalType: object
+  physicalType: mapping
+  description: 'One row of this fact is one invoice line: a single stock code billed on a
+    single invoice at a single invoiced_at minute, identified by invoice_id together with
+    stock_code, carrying the ordered quantity and the unit price together with the invoice''s
+    cancellation flag and customer geography.'
+  entityGroup: invoice_lines
+  sourceTable: silver.silver_invoice_lines
+  timeColumn: invoiced_at
+  timeGrain: minute
+  grain:
+    type: transaction
+    degenerateIdentifiers:
+    - source: derived
+      name: invoice_line_identity
+      derivation: canonical-key-v2
+      of:
+      - invoice_id
+      - stock_code
+  properties:
+  - name: invoice_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Invoice number that groups the lines of one billing document, with 2,330
+      distinct values such as 489434 and 489435 across 44,721 rows, so it labels the transaction
+      rather than measuring it.
+  - name: is_cancellation
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    mappingRole: dimension
+    description: Flag marking whether the invoice is a cancellation, with exactly the two
+      distinct values false and true and no nulls, so it is a dimension consumers filter on.
+  - name: stock_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Product stock code identifying the item sold, with 3,141 distinct codes such
+      as 10002 and 10002R, so it is a dimension and part of the line identity.
+  - name: product_description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Free-text product name such as '*USB Office Glitter Lamp', nullable with
+      228 nulls (null_rate 0.005098) because some stock codes carry no description on the
+      line.
+  - name: quantity
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: measure
+    description: Number of units on the line, ranging from -1,395 to 5,184 with negative samples
+      such as -1395 and -1043 reflecting returns or cancellations, so it is the primary additive
+      measure of the category.
+  - name: invoiced_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: time
+    description: Timestamp at which the invoice line was raised, with samples resolving to
+      the minute (2009-12-01T07:45:00 through 2009-12-23T16:58:00) and no nulls, so it timestamps
+      every event.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(10,2)
+    required: true
+    mappingRole: measure
+    description: Unit price of the stock code on the line, profiled from 0.00 to 1,998.49
+      with samples such as 0.04 and 0.18, so it is a numeric measure compared across lines
+      rather than added blindly.
+  - name: customer_id
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Customer identifier stored as a number, with 1,045 distinct values such as
+      12346 and 13,446 nulls (null_rate 0.300664) on lines without a registered customer,
+      so it is a nullable identifier dimension, not a measure.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Country associated with the invoice, with 24 distinct values such as Australia
+      and Austria and no nulls, so it is a geographic dimension.
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: gold
+customProperties:
+- property: proposedBy
+  value: gold-mapping-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:e65bee8117b65958b8c4741b43509ece19a581dd1d6bad9a7e1da9b67b0b5fcd
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: propose

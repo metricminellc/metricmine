@@ -1,0 +1,225 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T05:27:42.596000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_runways
+name: Silver ourairports runways
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver table of runway records from the OurAirports dataset, one row per runway,
+    providing geometric coordinates, surface characteristics, and operational status for downstream
+    GIS mapping, flight-planning, and aviation analytics workloads.
+  usage: Each row represents one runway identified by the unique `id` column. Filter `closed`
+    to exclude non-operational runways from active-operations queries. The `le_` prefix denotes
+    the landing-end (threshold) coordinates and the `he_` prefix denotes the heading-end coordinates
+    of the same physical runway; the two pairs are typically mirrored. Displaced-threshold
+    columns are frequently null and should be treated as 'no displacement' rather than missing
+    data. Coordinates are in decimal degrees WGS-84 and headings in degrees true.
+  limitations: Three Airbyte capture columns were dropped as connector artifacts. Displaced-threshold
+    columns are populated for only ~11.6% of rows (le) and ~10.0% (he). Elevation, heading,
+    and coordinate fields for both runway ends are null for roughly 22–28% of rows, reflecting
+    incomplete geometry in the upstream source. Surface type is null for ~2.3% of rows. No
+    temporal as-of date is retained; the table reflects the latest full extract without change
+    history.
+schema:
+- name: silver_ourairports_runways
+  physicalName: silver_ourairports_runways
+  logicalType: object
+  physicalType: table
+  description: Silver table of runway records from the OurAirports dataset, one row per runway,
+    providing geometric coordinates, surface characteristics, and operational status for downstream
+    GIS mapping, flight-planning, and aviation analytics workloads.
+  properties:
+  - name: id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Runway identifier with null_rate 0.0 and distinct_count 10760 equal to row_count
+      10760, confirming uniqueness across the full dataset. Sample values (e.g. "232758",
+      "232759") are numeric strings retained as text to preserve identifier semantics.
+  - name: airport_ref
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Numeric airport reference with null_rate 0.0 and distinct_count 7591; sample
+      values such as "10309" and "1058" are retained as text because the source type is VARCHAR
+      and no cast is warranted.
+  - name: airport_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: ICAO-style airport identifier with null_rate 0.0 and distinct_count 7591;
+      sample values include "03N", "07FA", "0NM0", confirming mixed alphanumeric content that
+      must remain VARCHAR.
+  - name: length_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: All ten sample values are integral (0.0, 2.0, 20.0, …, 44.0) with max 16798.0,
+      justifying a cast from DECIMAL(38,9) to INTEGER. Nulls (86 rows, null_rate 0.007993)
+      are retained.
+  - name: width_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: All ten sample values are integral (1.0, 10.0, 15.0, …, 26.0) with max 7000.0,
+      supporting a cast to INTEGER. Nulls (888 rows, null_rate 0.082528) are retained.
+  - name: surface
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Surface type codes with distinct_count 239 and null_rate 0.022955 (247 nulls);
+      sample values include "ASP", "ASP/CON", "ASPH-CONC-F", confirming free-form text that
+      stays VARCHAR. Sparsely populated nulls are retained.
+  - name: lighted
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: Binary indicator with distinct_values [0.0, 1.0] and null_rate 0.0; every
+      row is either 0 or 1, justifying a cast from DECIMAL(38,9) to BOOLEAN.
+  - name: closed
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: Binary indicator with distinct_values [0.0, 1.0] and null_rate 0.0; the 0/1
+      encoding maps directly to BOOLEAN without loss.
+  - name: le_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Landing-end runway identifier with distinct_count 199 and null_rate 0.001022
+      (11 nulls); sample values include ".", "-12", "01C", confirming short alphanumeric codes
+      that remain VARCHAR.
+  - name: le_latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(10,7)
+    required: false
+    description: Landing-end latitude with min -62.187801 and max 82.512802; samples show
+      up to six decimal places, so DECIMAL(10,7) preserves observed precision while tightening
+      the bronze DECIMAL(38,9). Nulls (2377 rows, null_rate 0.220911) are retained.
+  - name: le_longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(10,7)
+    required: false
+    description: Landing-end longitude with min -179.881256 and max 179.338837; six decimal
+      places observed in samples justify DECIMAL(10,7). Nulls (2381 rows, null_rate 0.221283)
+      are retained.
+  - name: le_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: All ten sample values are integral (-1246.0, -184.0, …, -69.0) with max 13202.0,
+      supporting a cast to INTEGER. Nulls (2973 rows, null_rate 0.276301) are retained.
+  - name: le_heading_degt
+    logicalType: number
+    physicalType: DECIMAL(6,2)
+    required: false
+    description: Landing-end heading with min 0.0 and max 360.0; samples include fractional
+      values (0.2, 0.7, 1.12) requiring two decimal places, so DECIMAL(6,2) is the tightest
+      adequate type. Nulls (2457 rows, null_rate 0.228346) are retained.
+  - name: le_displaced_threshold_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: All ten sample values are integral (1.0, 2.0, 10.0, …, 57.0) with max 4250.0,
+      justifying INTEGER. The column is sparsely populated with null_rate 0.884201 (9514 nulls);
+      nulls are retained to preserve the meaning of 'no displaced threshold recorded'.
+  - name: he_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Heading-end runway identifier with distinct_count 177 and null_rate 0.004926
+      (53 nulls); sample values include ".", "-", "01R", confirming short codes that stay
+      VARCHAR.
+  - name: he_latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(10,7)
+    required: false
+    description: Heading-end latitude with min -62.193901 and max 82.522797; six decimal places
+      in samples (e.g. -62.193901) are preserved by DECIMAL(10,7). Nulls (2391 rows, null_rate
+      0.222212) are retained.
+  - name: he_longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(10,7)
+    required: false
+    description: Heading-end longitude with min -179.873184 and max 179.343002; samples show
+      six decimal places, so DECIMAL(10,7) is appropriate. Nulls (2391 rows, null_rate 0.222212)
+      are retained.
+  - name: he_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: All ten sample values are integral (-1210.0, -181.0, …, -69.0) with max 13314.0,
+      supporting INTEGER. Nulls (2972 rows, null_rate 0.276208) are retained.
+  - name: he_heading_degt
+    logicalType: number
+    physicalType: DECIMAL(6,2)
+    required: false
+    description: Heading-end heading with min 0.0 and max 362.0; samples show fractional values
+      (0.1, 0.3, 0.9) requiring two decimal places. Nulls (2444 rows, null_rate 0.227138)
+      are retained.
+  - name: he_displaced_threshold_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: All ten sample values are integral (10.0, 30.0, 33.0, …, 76.0) with max 4790.0,
+      justifying INTEGER. Sparsely populated with null_rate 0.899907 (9683 nulls); nulls retained.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT id
+        FROM silver.silver_ourairports_runways
+        GROUP BY id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:02990e96b848ac4edf287fdcca8136ca6b04008ab98d2a2f5287e450b0eecb33
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: no-duplicates-present
+- property: decisionGrain
+  value: id-unique-identifier
+- property: decisionAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionBooleanCasts
+  value: zero-one-to-boolean
+- property: decisionIntegerCasts
+  value: integral-decimals-to-integer
+- property: decisionCoordinatePrecision
+  value: decimal-10-7
+- property: decisionSparseDisplacedThreshold
+  value: retained-nullable
+- property: decisionHeadingPrecision
+  value: decimal-6-2

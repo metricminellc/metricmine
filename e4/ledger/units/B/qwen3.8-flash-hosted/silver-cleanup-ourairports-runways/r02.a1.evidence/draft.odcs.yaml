@@ -1,0 +1,232 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T06:16:28.799000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_runways
+name: Silver ourairports runways
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: silver_ourairports_runways is the cleaned runway table derived from bronze ourairports_runways;
+    it removes capture metadata, standardizes keys and binary states, casts integral measurements,
+    and adds explicit missing-coordinate flags for runway enrichment.
+  usage: Read this table as one row per id. Before geospatial use, filter le_latitude_missing
+    or he_latitude_missing; treat length_ft, width_ft, elevation, displaced thresholds, and
+    heading fields as optional measurements; use closed and lighted as Boolean indicators
+    and surface as raw text.
+  limitations: The profile shows duplicate_row_rate 0.0 but does not verify uniqueness beyond
+    id; approximately 22% of left and right latitude values are null, 88%-90% of displaced-threshold
+    values are null, and type choices are limited to the observed sample_values.
+schema:
+- name: silver_ourairports_runways
+  physicalName: silver_ourairports_runways
+  logicalType: object
+  physicalType: table
+  description: silver_ourairports_runways is the cleaned runway table derived from bronze
+    ourairports_runways; it removes capture metadata, standardizes keys and binary states,
+    casts integral measurements, and adds explicit missing-coordinate flags for runway enrichment.
+  properties:
+  - name: id
+    logicalType: integer
+    physicalType: BIGINT
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: null_rate is 0.0, null_count is 0, and distinct_count is 10760, equal to
+      row_count 10760; sample_values such as 232758, 232759, and 232762 are integral, so id
+      can be cast to BIGINT as the unique runway key.
+  - name: airport_ref
+    logicalType: integer
+    physicalType: BIGINT
+    required: true
+    description: null_rate is 0.0, null_count is 0, distinct_count is 7591, and sample_values
+      such as 10309, 10366, and 10532 are integral, so airport_ref can be cast to BIGINT.
+  - name: airport_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate is 0.0, null_count is 0, distinct_count is 7591, and sample_values
+      such as 03N, 07FA, and 0CO2 are identifier codes, so this column is kept as VARCHAR.
+  - name: length_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: null_rate is 0.007993, null_count is 86, min is 0.0, max is 16798.0, and
+      sample_values such as 0.0, 2.0, and 20.0 are integral, so length_ft is cast to INTEGER
+      while nulls are retained.
+  - name: width_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: null_rate is 0.082528, null_count is 888, min is 1.0, max is 7000.0, and
+      sample_values such as 1.0, 10.0, and 15.0 are integral, so width_ft is cast to INTEGER
+      while nulls are retained.
+  - name: surface
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate is 0.022955, null_count is 247, distinct_count is 239, and sample_values
+      such as ASP, ASP/CON, and ASPH-CONC-F are unstandardized text, so surface is kept as
+      VARCHAR.
+  - name: lighted
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: null_rate is 0.0, null_count is 0, min is 0.0, max is 1.0, and distinct_values
+      are [0.0, 1.0], so lighted can be cast to BOOLEAN.
+  - name: closed
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: null_rate is 0.0, null_count is 0, min is 0.0, max is 1.0, and distinct_values
+      are [0.0, 1.0], so closed can be cast to BOOLEAN.
+  - name: le_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate is 0.001022, null_count is 11, distinct_count is 199, and sample_values
+      such as -12, ., and 00 include nonstandard identifier text, so le_ident is kept as VARCHAR.
+  - name: le_latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(18,9)
+    required: false
+    description: null_rate is 0.220911, null_count is 2377, distinct_count is 8333, min is
+      -62.187801, max is 82.512802, and sample_values such as -62.187801 and -54.931 are decimal
+      latitude values, so the column is kept as numeric.
+  - name: le_longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(18,9)
+    required: false
+    description: null_rate is 0.221283, null_count is 2381, distinct_count is 8290, min is
+      -179.881256, max is 179.338837, and sample_values such as -179.881256 and -178.071487
+      are decimal longitude values, so the column is kept as numeric.
+  - name: le_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: null_rate is 0.276301, null_count is 2973, min is -1246.0, max is 13202.0,
+      and sample_values such as -1246.0, -184.0, and -127.0 are integral, so le_elevation_ft
+      is cast to INTEGER while nulls are retained.
+  - name: le_heading_degt
+    logicalType: number
+    physicalType: DECIMAL(18,9)
+    required: false
+    description: null_rate is 0.228346, null_count is 2457, min is 0.0, max is 360.0, and
+      sample_values such as 0.2, 0.4, and 0.7 are nonintegral, so le_heading_degt is kept
+      as DECIMAL.
+  - name: le_displaced_threshold_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: null_rate is 0.884201, null_count is 9514, min is 1.0, max is 4250.0, and
+      sample_values such as 1.0, 2.0, and 10.0 are integral; this column is sparsely populated
+      and nulls are retained after casting to INTEGER.
+  - name: he_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate is 0.004926, null_count is 53, distinct_count is 177, and sample_values
+      such as -, ., and 00 include nonstandard identifier text, so he_ident is kept as VARCHAR.
+  - name: he_latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(18,9)
+    required: false
+    description: null_rate is 0.222212, null_count is 2391, distinct_count is 8319, min is
+      -62.193901, max is 82.522797, and sample_values such as -62.193901 and -54.931198 are
+      decimal latitude values, so the column is kept as numeric.
+  - name: he_longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(18,9)
+    required: false
+    description: null_rate is 0.222212, null_count is 2391, distinct_count is 8265, min is
+      -179.873184, max is 179.343002, and sample_values such as -179.873184 and -178.061371
+      are decimal longitude values, so the column is kept as numeric.
+  - name: he_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: null_rate is 0.276208, null_count is 2972, min is -1210.0, max is 13314.0,
+      and sample_values such as -1210.0, -181.0, and -135.0 are integral, so he_elevation_ft
+      is cast to INTEGER while nulls are retained.
+  - name: he_heading_degt
+    logicalType: number
+    physicalType: DECIMAL(18,9)
+    required: false
+    description: null_rate is 0.227138, null_count is 2444, min is 0.0, max is 362.0, and
+      sample_values such as 0.1, 0.3, and 0.5 are nonintegral, so he_heading_degt is kept
+      as DECIMAL.
+  - name: he_displaced_threshold_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: null_rate is 0.899907, null_count is 9683, min is 10.0, max is 4790.0, and
+      sample_values such as 10.0, 30.0, and 33.0 are integral; this column is sparsely populated
+      and nulls are retained after casting to INTEGER.
+  - name: le_latitude_missing
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: le_latitude_deg has null_count 2377 and null_rate 0.220911; this derived
+      Boolean makes missing left-end latitude explicit without imputing coordinates.
+  - name: he_latitude_missing
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: he_latitude_deg has null_count 2391 and null_rate 0.222212; this derived
+      Boolean makes missing right-end latitude explicit without imputing coordinates.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT id
+        FROM silver.silver_ourairports_runways
+        GROUP BY id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:02990e96b848ac4edf287fdcca8136ca6b04008ab98d2a2f5287e450b0eecb33
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-zero-rate
+- property: decisionGrain
+  value: id-unique
+- property: decisionMetadataColumns
+  value: dropped
+- property: decisionSparseNullable
+  value: retained-nullable
+- property: decisionCoordinateFlags
+  value: added-latitude-missing-flags
+- property: decisionStrictIntegerCasts
+  value: integral-measurements-to-integer
+- property: decisionKeyCasts
+  value: integer-strings-to-bigint
+- property: decisionFlaggedRecordKinds
+  value: surface-kept-raw

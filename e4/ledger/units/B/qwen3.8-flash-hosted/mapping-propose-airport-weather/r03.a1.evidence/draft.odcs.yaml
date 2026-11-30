@@ -1,0 +1,197 @@
+# Draft proposed by gold-mapping-proposer v0.1.0 at 2026-11-29T09:57:47.350000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: gold_airport_weather_observations_mapping
+name: Gold mapping, airport_weather_observations category
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: This mapping declares how silver.silver_airport_weather enters the gold unified
+    event star as one fact category, specifying the event time column, hour grain, transaction
+    identity, mapped fields, roles, and requiredness for consumption by the deterministic
+    modeling engine.
+  usage: The proposal is rendered into an ODCS mapping contract draft, validated against the
+    frozen mapping contract schema, gated by validator and datacontract lint checks, reviewed
+    and edited by a human, and then supplied to the modeling engine as contract input rather
+    than executable table logic.
+  limitations: The mapping deliberately does not propose quality rules, ownership, tags, service
+    levels, access policies, physical objects, filters, imputation, transformations, or extra
+    derived columns beyond the observation identity; it preserves nullable weather evidence
+    such as wind_dir_degrees null_rate 0.016828, wind_speed_mph null_rate 0.000154, wind_gust_mph
+    null_rate 0.745505, and pressure_mb null_rate 0.114953, leaving downstream consumers to
+    decide how to treat missing values.
+schema:
+- name: airport_weather_observations
+  logicalType: object
+  physicalType: mapping
+  description: One row of airport_weather_observations represents one hourly weather observation
+    for one NY-area airport, identified by the airport code and UTC observation hour and carrying
+    measured temperature, humidity, wind, precipitation, pressure, visibility, and static
+    airport attributes.
+  entityGroup: airport_weather_observations
+  sourceTable: silver.silver_airport_weather
+  timeColumn: observed_hour_utc
+  timeGrain: hour
+  grain:
+    type: transaction
+    degenerateIdentifiers:
+    - source: derived
+      name: observation_identity
+      derivation: canonical-key-v2
+      of:
+      - airport_code
+      - observed_hour_utc
+  properties:
+  - name: airport_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Airport code dimension for the observing station, justified by distinct values
+      EWR, JFK, and LGA with null_rate 0.0.
+  - name: observed_hour_utc
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: time
+    description: UTC hourly observation timestamp that events are keyed by, justified by samples
+      such as 2013-01-01T06:00:00 and 2013-01-01T07:00:00 with null_rate 0.0.
+  - name: observed_date_local
+    logicalType: date
+    physicalType: DATE
+    required: true
+    mappingRole: dimension
+    description: Local calendar date label for the observation, justified by samples such
+      as 2013-01-01 and 2013-01-02 with null_rate 0.0.
+  - name: observed_hour_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Local hour-of-day label for the observation, justified by samples 0 through
+      9 and profiled min 0 to max 23 with null_rate 0.0.
+  - name: temp_f
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    mappingRole: measure
+    description: Measured air temperature in Fahrenheit, justified by numeric samples 10.94,
+      12.02, and 12.92 with null_rate 0.0.
+  - name: dewpoint_f
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    mappingRole: measure
+    description: Measured dew point temperature in Fahrenheit, justified by numeric samples
+      -9.94, -9.04, and -7.96 with null_rate 0.0.
+  - name: humidity_pct
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    mappingRole: measure
+    description: Measured humidity percentage, justified by numeric samples 12.74, 13.0, and
+      13.95 with null_rate 0.0.
+  - name: wind_dir_degrees
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Wind direction angle label rather than an additive amount, justified by samples
+      0, 10, and 20 degrees, with nullable missing values at null_rate 0.016828 when direction
+      is not recorded.
+  - name: wind_speed_mph
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    mappingRole: measure
+    description: Measured sustained wind speed in miles per hour, justified by samples 0.0,
+      3.45234, and 4.60312, with nullable missing values at null_rate 0.000154.
+  - name: wind_gust_mph
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    mappingRole: measure
+    description: Measured peak wind gust in miles per hour, justified by samples 16.11092,
+      17.2617, and 18.41248, with nullable missing values at null_rate 0.745505 because gusts
+      are frequently absent when not reported.
+  - name: precip_inches
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    mappingRole: measure
+    description: Measured precipitation depth in inches, justified by samples 0.0, 0.01, and
+      0.02 with null_rate 0.0.
+  - name: pressure_mb
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    mappingRole: measure
+    description: Measured atmospheric pressure in millibars, justified by samples 983.8, 983.9,
+      and 985.0, with nullable missing values at null_rate 0.114953.
+  - name: visibility_miles
+    logicalType: number
+    physicalType: DOUBLE
+    required: true
+    mappingRole: measure
+    description: Measured visibility in miles, justified by distinct values including 0.0,
+      0.06, and 0.12 with null_rate 0.0.
+  - name: airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Descriptive airport name dimension, justified by distinct values John F.
+      Kennedy International Airport, LaGuardia Airport, and Newark Liberty International Airport
+      with null_rate 0.0.
+  - name: airport_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Airport municipality dimension, justified by distinct values New York and
+      Newark with null_rate 0.0.
+  - name: airport_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Static airport elevation attribute label rather than an observation measure,
+      justified by distinct values 13, 18, and 21 feet with null_rate 0.0.
+  - name: airport_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Static airport runway attribute label rather than an observation measure,
+      justified by distinct values 7002, 11000, and 14511 feet with null_rate 0.0.
+  - name: captured_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: dimension
+    description: Batch capture timestamp metadata dimension, justified by distinct values
+      2026-09-02T23:26:11, 2026-09-02T23:26:12, and 2026-09-02T23:26:13 with null_rate 0.0.
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: gold
+customProperties:
+- property: proposedBy
+  value: gold-mapping-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:70cb304edcaa97a18aa7411d2ed8b68a860627c53342343a78b87fa306345567
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: propose

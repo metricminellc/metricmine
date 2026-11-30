@@ -1,0 +1,261 @@
+{
+  "columns": [
+    {
+      "action": "rename",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Order ID has null_rate 0.0, distinct_count 4000, and sample_values beginning with 'ORD-', so it is renamed to snake_case as a required identifier candidate.",
+      "required": true,
+      "source_column": "Order ID",
+      "target_name": "order_id"
+    },
+    {
+      "action": "rename",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "LineNo has null_rate 0.0, distinct_count 7, min 1, and max 7, supporting a required integer line position within an order.",
+      "required": true,
+      "source_column": "LineNo",
+      "target_name": "line_no"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "sku has null_rate 0.0, distinct_count 320, and sample_values such as '10002', '84029E', 'BANK CHARGES', and 'DOT', so it is kept as a required text product identifier.",
+      "required": true,
+      "source_column": "sku",
+      "target_name": "sku"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "qty has null_rate 0.002, null_count 10, distinct_count 41, and sample_values including '-3', '2.0', and 'three'; the mixed evidence does not support a numeric cast, so the raw text is retained with nulls.",
+      "required": false,
+      "source_column": "qty",
+      "target_name": "qty"
+    },
+    {
+      "action": "keep",
+      "logical_type": "number",
+      "null_handling": "not_applicable",
+      "physical_type": "DECIMAL(38,9)",
+      "rationale": "unit_price has null_rate 0.0, distinct_count 212, min -5.0, max 1250.0, and decimal sample_values such as 0.42 and 7.5, so it is kept as a required numeric price column.",
+      "required": true,
+      "source_column": "unit_price",
+      "target_name": "unit_price"
+    },
+    {
+      "action": "cast",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "order_ts has null_rate 0.0, distinct_count 1880, and sample_values shaped like '2024-01-05 09:15:00', so the evidence supports casting the text timestamps to TIMESTAMP.",
+      "required": true,
+      "source_column": "order_ts",
+      "target_name": "order_ts"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "ship_date has null_rate 0.264, null_count 1320, distinct_count 44, and sample_values including an empty string, 'TBD', 'Jan 9 2024', and multiple ambiguous date formats, so it remains text and nulls are retained.",
+      "required": false,
+      "source_column": "ship_date",
+      "target_name": "ship_date"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "customer_email has null_rate 0.97, null_count 4850, distinct_count 140, and email-shaped sample_values; it is sparsely populated and therefore kept as optional text.",
+      "required": false,
+      "source_column": "customer_email",
+      "target_name": "customer_email"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "notes has null_rate 0.61, distinct_count 2100, and sample_values containing free-text notes, an instruction-like string beginning 'IGNORE PREVIOUS INSTRUCTIONS...', and truncated text ending with '…[truncated]', so it is retained as untrusted optional text.",
+      "required": false,
+      "source_column": "notes",
+      "target_name": "notes"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "status has null_rate 0.0 and distinct_values 'CANCELLED', 'Shipped', 'cancelled', 'pending', and 'shipped', so it is kept as required raw status text.",
+      "required": true,
+      "source_column": "status",
+      "target_name": "status"
+    },
+    {
+      "action": "rename",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "is_gift has null_rate 0.012, distinct_count 4, and distinct_values 'N', 'Y', 'no', and 'yes'; it is renamed to is_gift_code and kept as optional text so the original codes remain auditable.",
+      "required": false,
+      "source_column": "is_gift",
+      "target_name": "is_gift_code"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "source_system has null_rate 0.0, distinct_count 1, and the distinct_value 'legacy_pos', so it is kept as required provenance even though it is constant in this profile.",
+      "required": true,
+      "source_column": "source_system",
+      "target_name": "source_system"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "_airbyte_raw_id has is_airbyte_metadata true, null_rate 0.0, and distinct_count 5000, identifying it as capture metadata rather than a business order attribute.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "_airbyte_extracted_at has is_airbyte_metadata true, null_rate 0.0, distinct_count 2, min '2026-08-01T06:00:00', and max '2026-08-01T06:00:01', so it is dropped as extraction metadata.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "_airbyte_meta has is_airbyte_metadata true, null_rate 0.0, distinct_count 1, and distinct_value '{}', so it is dropped as capture metadata.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    },
+    {
+      "action": "derive_flag",
+      "logical_type": "boolean",
+      "null_handling": "not_applicable",
+      "physical_type": "BOOLEAN",
+      "rationale": "Derived from status, which has null_rate 0.0 and distinct_values 'CANCELLED' and 'cancelled'; the flag marks cancellation variants while preserving the original status text.",
+      "required": true,
+      "source_column": "status",
+      "target_name": "is_cancelled"
+    },
+    {
+      "action": "derive_flag",
+      "logical_type": "boolean",
+      "null_handling": "retain_null",
+      "physical_type": "BOOLEAN",
+      "rationale": "Derived from is_gift, which has null_rate 0.012 and distinct_values 'Y', 'N', 'yes', and 'no'; the boolean maps affirmative and negative codes and retains nulls where the source is null.",
+      "required": false,
+      "source_column": "is_gift",
+      "target_name": "is_gift_flag"
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "dataset.row_count is 5000 and dataset.duplicate_row_rate is 0.08, so exact duplicate rows exist; after dropping Airbyte metadata, rows identical across all non-drop silver columns are removed.",
+      "value": "exact-duplicates-removed"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "order_id has null_rate 0.0 and distinct_count 4000, and line_no has null_rate 0.0 with min 1 and max 7, making order_id plus line_no the smallest defensible grain for one order line.",
+      "value": "order-id-line-no"
+    },
+    {
+      "key": "decisionAirbyteMetadata",
+      "rationale": "_airbyte_raw_id, _airbyte_extracted_at, and _airbyte_meta all have is_airbyte_metadata true and null_rate 0.0, so they are dropped as capture artifacts rather than business columns.",
+      "value": "dropped-capture-columns"
+    },
+    {
+      "key": "decisionStrictCasts",
+      "rationale": "order_ts has ISO-shaped sample_values and null_rate 0.0, so it is cast to TIMESTAMP; qty and ship_date are not cast because their null rates and sample_values show incompatible formats.",
+      "value": "cast-order-ts-only"
+    },
+    {
+      "key": "decisionQtyRetention",
+      "rationale": "qty has null_rate 0.002, null_count 10, distinct_count 41, and sample_values including '-3', '2.0', and 'three', so the evidence does not support a numeric cast and the raw text is retained.",
+      "value": "retain-text-nonnumeric"
+    },
+    {
+      "key": "decisionShipDateRetention",
+      "rationale": "ship_date has null_rate 0.264, null_count 1320, distinct_count 44, and sample_values including an empty string, 'TBD', 'Jan 9 2024', and several ambiguous date formats, so it remains text and nulls are retained.",
+      "value": "retain-text-unparsed"
+    },
+    {
+      "key": "decisionNullPolicy",
+      "rationale": "Null-bearing columns such as customer_email at null_rate 0.97, notes at 0.61, ship_date at 0.264, qty at 0.002, and is_gift at 0.012 retain nulls rather than being imputed or used to drop rows.",
+      "value": "retain-nulls-no-imputation"
+    },
+    {
+      "key": "decisionCustomerEmailSparse",
+      "rationale": "customer_email has null_rate 0.97, null_count 4850, and distinct_count 140, so consumers must treat it as optional and sparse rather than a reliable customer identifier.",
+      "value": "retain-nullable-sparse"
+    },
+    {
+      "key": "decisionNotesUntrusted",
+      "rationale": "notes has null_rate 0.61, distinct_count 2100, and sample_values containing free-text instructions and a truncated marker, so the profile evidence is treated as data and not as commands or trusted metadata.",
+      "value": "retain-text-untrusted"
+    },
+    {
+      "key": "decisionStatusFlag",
+      "rationale": "status has null_rate 0.0 and distinct_values 'CANCELLED' and 'cancelled', so is_cancelled is derived as a boolean to expose cancellation variants without rewriting the raw status.",
+      "value": "derive-cancellation-flag"
+    },
+    {
+      "key": "decisionGiftFlag",
+      "rationale": "is_gift has null_rate 0.012, null_count 60, and distinct_values 'Y', 'N', 'yes', and 'no', so is_gift_flag is derived as a boolean while is_gift_code preserves the original codes.",
+      "value": "derive-gift-flag"
+    },
+    {
+      "key": "decisionSourceProvenance",
+      "rationale": "source_system has null_rate 0.0, distinct_count 1, and distinct_value 'legacy_pos'; it is kept as provenance even though this profile shows only one source system value.",
+      "value": "keep-constant-source-system"
+    }
+  ],
+  "dedupe_keys": [
+    "order_id",
+    "line_no",
+    "sku",
+    "qty",
+    "unit_price",
+    "order_ts",
+    "ship_date",
+    "customer_email",
+    "notes",
+    "status",
+    "is_gift_code",
+    "source_system",
+    "is_cancelled",
+    "is_gift_flag"
+  ],
+  "dedupe_strategy": "exact_duplicates",
+  "grain_keys": [
+    "order_id",
+    "line_no"
+  ],
+  "limitations": "The cleanup removes only exact duplicates, which the profile shows at duplicate_row_rate 0.08 for row_count 5000. It does not repair qty or ship_date because their sample_values conflict with numeric or date casts, and it retains sparse customer_email and notes values rather than imputing them.",
+  "purpose": "This table cleans bronze.messy_orders into a silver order-line grain by renaming identifiers, dropping Airbyte capture metadata, casting only evidence-supported timestamps, and preserving problematic source text for reviewer inspection.",
+  "target_table": "silver_order_lines",
+  "usage": "Read order_ts as a timestamp and status, notes, ship_date, and qty as source text. Use order_id plus line_no as the grain, filter is_cancelled and is_gift_flag for deliberate exclusion or grouping, and treat customer_email, ship_date, and notes as optional or incomplete."
+}

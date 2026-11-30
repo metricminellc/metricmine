@@ -1,0 +1,105 @@
+{
+  "aggregations": [],
+  "category_description": "One row represents a single invoiced product line, capturing the invoice, stock code, optional product description, quantity, unit price, invoice timestamp, optional customer identity, country, and cancellation status.",
+  "category_name": "invoice_lines",
+  "degenerate_identifiers": [
+    {
+      "name": "line_identity",
+      "of": [
+        "invoice_id",
+        "stock_code",
+        "product_description",
+        "quantity",
+        "invoiced_at",
+        "unit_price",
+        "customer_id",
+        "country",
+        "is_cancellation"
+      ],
+      "source": "derived"
+    }
+  ],
+  "entity_group": "invoice_lines",
+  "fields": [
+    {
+      "description": "Invoice identifier for the line, with samples such as 489434 and 489435 and no nulls, so it labels the billing event rather than measuring it.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "invoice_id",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Cancellation flag with distinct values false and true and no nulls, making it a categorical line attribute.",
+      "logical_type": "boolean",
+      "mapping_role": "dimension",
+      "name": "is_cancellation",
+      "physical_type": "BOOLEAN",
+      "required": true
+    },
+    {
+      "description": "Stock or product code samples such as 10002 and 10002R identify the item without functioning as a numeric quantity or amount.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "stock_code",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Descriptive product text samples include \"*USB Office Glitter Lamp\", and the column is nullable with null_rate 0.005098 where descriptions may be absent.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "product_description",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Quantity associated with the invoice line, with integer samples such as -1395 and -1043, so it is an additive or comparable measure.",
+      "logical_type": "integer",
+      "mapping_role": "measure",
+      "name": "quantity",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Invoice event timestamp ranging from 2009-12-01T07:45:00 to 2009-12-23T16:58:00 and resolved by minute in the samples.",
+      "logical_type": "date",
+      "mapping_role": "time",
+      "name": "invoiced_at",
+      "physical_type": "TIMESTAMP",
+      "required": true
+    },
+    {
+      "description": "Unit price with samples such as 0.0 and 0.04, min 0.0, and max 1998.49, making it a numeric monetary measure.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "unit_price",
+      "physical_type": "DECIMAL(10,2)",
+      "required": true
+    },
+    {
+      "description": "Customer identifier samples include 12346 and 12349, and the column is nullable with null_rate 0.300664, likely indicating unknown or guest customers.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "customer_id",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Country attribute with 24 distinct values and samples such as Australia and Austria, so it classifies the line rather than measuring it.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "country",
+      "physical_type": "VARCHAR",
+      "required": true
+    }
+  ],
+  "grain_rationale": "The source has row_count 44721 and duplicate_row_rate 0.0, so each source row is already a distinct invoice-line event rather than a repeated row needing roll-up; the derived line_identity tuple uses the full set of row-defining columns to preserve that transaction grain without aggregating measures.",
+  "grain_type": "transaction",
+  "limitations": "The mapping does not transform values, create derived revenue measures, filter rows where is_cancellation is true, infer line numbers, backfill nullable product_description or customer_id fields, or add quality, classification, ownership, service, tag, access, or physical modeling metadata beyond the declared contract fields.",
+  "purpose": "This mapping declares how the contracted silver table silver.silver_invoice_lines enters the gold unified event star as the invoice_lines fact category, providing the modeling engine with the category identity, time anchor, grain, field roles, and prose context needed to render the mapping contract draft.",
+  "source_table": "silver.silver_invoice_lines",
+  "time_column": "invoiced_at",
+  "time_grain": "minute",
+  "usage": "The proposal object is deterministically rendered into the gold_invoice_lines_mapping contract draft, then gated by groundedness validation, schema rendering checks, datacontract lint, and human review before the frozen mapping-contract schema is accepted by downstream modeling processes."
+}

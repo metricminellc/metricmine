@@ -1,0 +1,386 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T07:33:53.088000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_flights
+name: Silver flights
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: silver_flights is the cleaned flight-departure fact for the three New York City
+    airports (EWR, JFK, LGA). One row records a scheduled flight segment departing on a date
+    between 2013-01-01 and 2013-06-30, carrying the operating carrier and its name, the scheduled
+    and actual local times with signed departure and arrival delays, stage distance and air
+    time, the assigned aircraft with its registry attributes, and the origin and destination
+    airport reference attributes, plus a load-time captured_at stamp. The profile covers 166,158
+    rows over 34 columns with duplicate_row_rate 0.0.
+  usage: 'Read the table at its declared grain (flight_date, carrier_code, flight_number,
+    origin_airport, sched_dep_hhmm): each combination names one scheduled departure, and origin
+    and destination attributes are already joined onto the row rather than needing a separate
+    airport dimension. Departed and arrived measures (dep_hhmm, dep_delay_minutes, arr_hhmm,
+    arr_delay_minutes, air_time_minutes) are null for flights that were not operated, so filter
+    or handle those nulls explicitly, and treat both delay columns as signed because negative
+    values mean early. Time-of-day columns are HHMM integers plus the derived hour and minute
+    parts, while departure_hour_utc is the only true UTC timestamp and rolls past the flight_date
+    horizon, so do not compare it to flight_date without converting.'
+  limitations: 'The profile cannot verify the grain: it reports duplicate_row_rate 0.0 for
+    whole rows only, and the declared key must be confirmed by the deterministic grain measurement
+    against the warehouse. Aircraft attributes are present only where a tail-number registry
+    match exists (aircraft_manufacturer, aircraft_model, aircraft_seat_count and aircraft_engine_type
+    are 16.04% null; aircraft_manufacture_year 17.65% null) and tail_number itself is null
+    for 1,521 rows, while destination attributes (dest_airport_name, dest_municipality, dest_iso_region,
+    dest_elevation_ft, dest_longest_runway_ft) are 2.09% null for 3,471 rows. The 4,883 to
+    5,480 nulls in the actual-time and delay columns are only inferred to correspond to non-operated
+    flights, since the profile does not cross-tabulate them with is_cancelled. captured_at
+    is a pipeline load stamp whose 16 distinct values fall in a 15-second window, not a business
+    event time; no column is flagged is_airbyte_metadata, so no other ingestion metadata was
+    retained. Columns above the 20-value distinct cap (for example dest_airport at 100 values,
+    flight_number at 2,994, tail_number at 3,825) carry no value list, so their domains are
+    unconstrained by this contract, and the derivation of sched_dep_hour_local, sched_dep_minute_local
+    and departure_hour_utc from sched_dep_hhmm is accepted from the profile rather than independently
+    checked.'
+schema:
+- name: silver_flights
+  physicalName: silver_flights
+  logicalType: object
+  physicalType: table
+  description: 'One row per distinct (flight_date, carrier_code, flight_number, origin_airport,
+    sched_dep_hhmm). The 5 grain columns are flagged primaryKey so sync generates the composite
+    uniqueness test; that generated test is warn-severity by tool design at datacontract-cli
+    1.0.12, and the error-severity grain rule below is the enforcing twin (rule 5: uniqueness
+    as a test, never a trusted constraint).'
+  dataGranularityDescription: One row per distinct (flight_date, carrier_code, flight_number,
+    origin_airport, sched_dep_hhmm).
+  properties:
+  - name: flight_date
+    logicalType: date
+    physicalType: DATE
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Calendar date of the scheduled flight departure, in the local date of the
+      New York origin airport.
+    quality:
+    - type: sql
+      description: flight_date is never null
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_flights WHERE flight_date IS NULL
+      mustBe: 0
+  - name: carrier_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: Two-character IATA code of the operating carrier, for example AA, DL or WN.
+    quality:
+    - type: sql
+      description: carrier_code is never null
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_flights WHERE carrier_code IS NULL
+      mustBe: 0
+    - type: sql
+      description: carrier_code stays inside the accepted value set
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_flights WHERE carrier_code NOT IN ('9E', 'AA', 'AS', 'B6', 'DL', 'EV', 'F9', 'FL', 'HA', 'MQ', 'OO', 'UA', 'US', 'VX', 'WN', 'YV')
+      mustBe: 0
+  - name: flight_number
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 3
+    description: Carrier-assigned flight number identifying the scheduled segment.
+    quality:
+    - type: sql
+      description: flight_number is never null
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_flights WHERE flight_number IS NULL
+      mustBe: 0
+    - type: sql
+      description: flight_number is never negative
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_flights WHERE flight_number < 0
+      mustBe: 0
+  - name: origin_airport
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 4
+    description: 'Three-letter code of the New York origin airport: EWR, JFK or LGA.'
+    quality:
+    - type: sql
+      description: origin_airport is never null
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_flights WHERE origin_airport IS NULL
+      mustBe: 0
+    - type: sql
+      description: origin_airport stays inside the accepted value set
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_flights WHERE origin_airport NOT IN ('EWR', 'JFK', 'LGA')
+      mustBe: 0
+  - name: sched_dep_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 5
+    description: Scheduled local departure time at the origin airport, encoded as an HHMM
+      integer such as 500 for 05:00.
+    quality:
+    - type: sql
+      description: sched_dep_hhmm is never null
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_flights WHERE sched_dep_hhmm IS NULL
+      mustBe: 0
+  - name: dest_airport
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Three-letter code of the destination airport.
+  - name: tail_number
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Tail number of the aircraft assigned to the flight, where the assignment
+      is known.
+  - name: is_cancelled
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: Flag marking the flight as cancelled.
+  - name: dep_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Actual local departure time from the origin airport encoded as HHMM; null
+      when the flight did not depart.
+  - name: dep_delay_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Departure delay in minutes relative to schedule; negative values mean the
+      flight left early.
+  - name: arr_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Actual local arrival time at the destination encoded as HHMM; null when the
+      flight did not arrive.
+  - name: sched_arr_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Scheduled local arrival time at the destination, encoded as an HHMM integer.
+  - name: arr_delay_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Arrival delay in minutes relative to schedule; negative values mean the flight
+      arrived early.
+  - name: air_time_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Minutes spent in the air between the origin and destination airports.
+    quality:
+    - type: sql
+      description: air_time_minutes is never negative
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_flights WHERE air_time_minutes < 0
+      mustBe: 0
+  - name: distance_miles
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Great-circle distance between origin and destination in miles.
+    quality:
+    - type: sql
+      description: distance_miles is never negative
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_flights WHERE distance_miles < 0
+      mustBe: 0
+  - name: sched_dep_hour_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Hour of day of the scheduled local departure, derived from the HHMM schedule.
+  - name: sched_dep_minute_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Minute of the hour of the scheduled local departure, derived from the HHMM
+      schedule.
+  - name: departure_hour_utc
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: Scheduled departure expressed in UTC and truncated to the hour.
+  - name: carrier_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Full name of the operating carrier, matching carrier_code.
+  - name: aircraft_manufacturer
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Manufacturer of the assigned aircraft, taken from the tail-number registry.
+  - name: aircraft_model
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Registry model designator of the assigned aircraft.
+  - name: aircraft_manufacture_year
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Year the assigned aircraft was manufactured.
+  - name: aircraft_seat_count
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Seat capacity of the assigned aircraft.
+    quality:
+    - type: sql
+      description: aircraft_seat_count is never negative
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_flights WHERE aircraft_seat_count < 0
+      mustBe: 0
+  - name: aircraft_engine_type
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Engine type of the assigned aircraft, such as Turbo-fan or Reciprocating.
+    quality:
+    - type: sql
+      description: aircraft_engine_type stays inside the accepted value set
+      severity: error
+      query: |
+        SELECT COUNT(*) FROM silver.silver_flights WHERE aircraft_engine_type NOT IN ('4 Cycle', 'Reciprocating', 'Turbo-fan', 'Turbo-jet', 'Turbo-prop', 'Turbo-shaft')
+      mustBe: 0
+  - name: origin_airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Full name of the origin airport.
+  - name: origin_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Municipality served by the origin airport.
+  - name: origin_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Elevation of the origin airport in feet.
+  - name: origin_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Length in feet of the origin airport's longest runway.
+  - name: dest_airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Full name of the destination airport; null when the destination could not
+      be resolved.
+  - name: dest_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Municipality served by the destination airport.
+  - name: dest_iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: ISO 3166-2 region code of the destination airport, such as US-CA or PR-U-A.
+  - name: dest_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Elevation of the destination airport in feet.
+  - name: dest_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Length in feet of the destination airport's longest runway.
+  - name: captured_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: Warehouse capture timestamp recording when the ingestion run wrote the row;
+      it is a load-time stamp, not a business event time.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (flight_date, carrier_code, flight_number,
+      origin_airport, sched_dep_hhmm) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT flight_date, carrier_code, flight_number, origin_airport, sched_dep_hhmm
+        FROM silver.silver_flights
+        GROUP BY flight_date, carrier_code, flight_number, origin_airport, sched_dep_hhmm
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:2d19b75b44c2aa680549789ba634ee35b281fe90233870346553b2b1fc571e8b
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: describe
+- property: decisionGrainKeys
+  value: flight-date-carrier-code-flight-number-origin-airport-sched-dep-hhmm
+- property: decisionSparseColumns
+  value: retained-nullable
+- property: decisionNonOperatedFlightNulls
+  value: null-cluster-explained-by-cancellation
+- property: decisionAircraftAttributeCoverage
+  value: tail-number-registry-join-coverage
+- property: decisionSignedDelayColumns
+  value: signed-no-non-negative-rule
+- property: decisionAcceptedValuesScope
+  value: closed-lookups-carrier-origin-engine
+- property: decisionCapturedAtIsPipelineStamp
+  value: pipeline-load-timestamp
+- property: decisionDerivedTimeColumns
+  value: derived-from-sched-dep-hhmm
+- property: decisionAirbyteMetadataColumns
+  value: none-present
+- property: grain
+  value: flight_date, carrier_code, flight_number, origin_airport, sched_dep_hhmm

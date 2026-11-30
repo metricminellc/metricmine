@@ -1,0 +1,212 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T13:10:12.016000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_flights
+name: Silver nyc flights
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver scheduled-flight table for NYC-origin flights, cleaned from bronze nyc_flights
+    for downstream flight performance and route analysis.
+  usage: Read one row per scheduled flight using the declared grain; treat dep_time, dep_delay,
+    arr_time, arr_delay, air_time, and tailnum as nullable and filter them deliberately for
+    completed-flight or aircraft-level analysis.
+  limitations: Bronze has 166,158 rows and duplicate_row_rate 0.0, so no deduplication was
+    needed. The cleanup retains nulls in dep_time (0.029388), dep_delay (0.029388), arr_time
+    (0.0307), arr_delay (0.032981), air_time (0.032981), and tailnum (0.009154), does not
+    impute or drop those rows, and does not determine whether missing times indicate cancellations.
+schema:
+- name: silver_nyc_flights
+  physicalName: silver_nyc_flights
+  logicalType: object
+  physicalType: table
+  description: Silver scheduled-flight table for NYC-origin flights, cleaned from bronze nyc_flights
+    for downstream flight performance and route analysis.
+  properties:
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: distinct_count is 1 and min=max=2013.0 with null_rate 0.0, so the DECIMAL(38,9)
+      value is integral and casts cleanly to INTEGER; year is a grain key.
+  - name: month
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: distinct_count is 6 (values 1.0 through 6.0) and min/max are 1.0/6.0 with
+      null_rate 0.0, so DECIMAL(38,9) casts to INTEGER; month is a grain key.
+  - name: day
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 3
+    description: distinct_count is 31 with min=1.0, max=31.0, null_rate 0.0, and integral
+      samples 1.0-10.0, so DECIMAL(38,9) casts to INTEGER; day is a grain key.
+  - name: dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: dep_time has 4,883 nulls (null_rate 0.029388), distinct_count 1,291, min=1.0,
+      max=2400.0, and integral samples, so DECIMAL(38,9) casts to INTEGER while nulls are
+      retained.
+  - name: sched_dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: sched_dep_time has null_rate 0.0, distinct_count 969, min=500.0, max=2359.0,
+      and integral samples 500.0-530.0, so DECIMAL(38,9) casts to INTEGER.
+  - name: dep_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: dep_delay has 4,883 nulls (null_rate 0.029388), distinct_count 469, min=-33.0,
+      max=1301.0, and integral samples, so DECIMAL(38,9) casts to INTEGER and remains nullable.
+  - name: arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: arr_time has 5,101 nulls (null_rate 0.0307), distinct_count 1,392, min=1.0,
+      max=2400.0, and integral samples, so DECIMAL(38,9) casts to INTEGER while nulls are
+      retained.
+  - name: sched_arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: sched_arr_time has null_rate 0.0, distinct_count 1,134, min=1.0, max=2359.0,
+      and integral samples 1.0-10.0, so DECIMAL(38,9) casts to INTEGER.
+  - name: arr_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: arr_delay has 5,480 nulls (null_rate 0.032981), distinct_count 526, min=-86.0,
+      max=1272.0, and integral samples, so DECIMAL(38,9) casts to INTEGER and remains nullable.
+  - name: carrier
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 4
+    description: carrier has null_rate 0.0 and 16 distinct values (9E, AA, AS, B6, DL, EV,
+      F9, FL, HA, MQ, OO, UA, US, VX, WN, YV), so it is kept as VARCHAR and is required.
+  - name: flight
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 5
+    description: flight has null_rate 0.0, distinct_count 2,994, min=1.0, max=8,500.0, and
+      integral samples, so DECIMAL(38,9) casts to INTEGER; flight is a grain key.
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: tailnum has 1,521 nulls (null_rate 0.009154), distinct_count 3,825, and complete
+      samples such as D942DN and N0EGMQ, so it is kept as VARCHAR and nullable.
+  - name: origin
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 6
+    description: origin has null_rate 0.0 and only 3 distinct values (EWR, JFK, LGA), so it
+      is kept as VARCHAR and required; origin is a grain key.
+  - name: dest
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: dest has null_rate 0.0, distinct_count 100, and samples such as ABQ, ACK,
+      and ALB, so it is kept as VARCHAR and required.
+  - name: air_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: air_time has 5,480 nulls (null_rate 0.032981), distinct_count 484, min=20.0,
+      max=695.0, and integral samples, so DECIMAL(38,9) casts to INTEGER and remains nullable.
+  - name: distance
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: distance has null_rate 0.0, distinct_count 203, min=80.0, max=4,983.0, and
+      integral samples 80.0-185.0, so DECIMAL(38,9) casts to INTEGER.
+  - name: hour
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: hour has null_rate 0.0, distinct_count 19, min=5.0, max=23.0, and integral
+      distinct values, so DECIMAL(38,9) casts to INTEGER.
+  - name: minute
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: minute has null_rate 0.0, distinct_count 60, min=0.0, max=59.0, and integral
+      samples 0.0-9.0, so DECIMAL(38,9) casts to INTEGER.
+  - name: time_hour
+    logicalType: date
+    physicalType: TIMESTAMP WITH TIME ZONE
+    required: true
+    description: time_hour has null_rate 0.0, distinct_count 3,439, and all ten samples are
+      ISO-8601 timestamps ending in Z (2013-01-01T10:00:00Z through 2013-01-01T19:00:00Z),
+      so VARCHAR casts to TIMESTAMP WITH TIME ZONE.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (year, month, day, carrier, flight, origin)
+      combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT year, month, day, carrier, flight, origin
+        FROM silver.silver_nyc_flights
+        GROUP BY year, month, day, carrier, flight, origin
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:49b479ac0612017571579cc02b0b7e592474551a14d3adff6e06c01139bdadce
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionGrain
+  value: year-month-day-carrier-flight-origin
+- property: decisionDuplicateRows
+  value: no-exact-duplicates
+- property: decisionAirbyteMetadata
+  value: dropped-as-capture-artifacts
+- property: decisionIntegralDecimalCasts
+  value: decimal-to-integer
+- property: decisionTimeEncoding
+  value: hhmm-integer-retained
+- property: decisionNullableMeasures
+  value: retained-nullable
+- property: decisionTimeHourCast
+  value: iso-text-to-timestamptz
+- property: decisionFlightNumberType
+  value: cast-to-integer

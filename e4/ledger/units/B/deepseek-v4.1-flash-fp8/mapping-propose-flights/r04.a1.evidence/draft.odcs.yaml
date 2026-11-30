@@ -1,0 +1,316 @@
+# Draft proposed by gold-mapping-proposer v0.1.0 at 2026-11-29T10:47:12.160000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: gold_flights_mapping
+name: Gold mapping, flights category
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'Declares the gold mapping for the flights fact category: its UTC departure-hour
+    event time, transactional grain, degenerate flight identity, and the complete set of silver
+    fields with roles so the deterministic modeling engine can generate the unified event
+    star models.'
+  usage: The proposal is rendered into an ODCS mapping contract draft, validated against the
+    frozen mapping-contract schema, checked by the validator and datacontract lint, and then
+    reviewed and edited by a human before the modeling engine consumes the approved contract.
+  limitations: The mapping does not filter or exclude cancelled or otherwise flagged flights,
+    does not transform time-of-day HHMM columns, and does not derive new fields beyond the
+    declared flight_identity; consumers must exclude rows such as is_cancelled = true when
+    appropriate. It also does not declare quality rules, ownership, tags, or access policies.
+schema:
+- name: flights
+  logicalType: object
+  physicalType: mapping
+  description: One row of this fact category represents one scheduled flight leg from silver.silver_flights,
+    identified by flight date, carrier, flight number, origin, destination, and scheduled
+    departure time, and timestamped by its UTC departure hour.
+  entityGroup: flights
+  sourceTable: silver.silver_flights
+  timeColumn: departure_hour_utc
+  timeGrain: hour
+  grain:
+    type: transaction
+    degenerateIdentifiers:
+    - source: derived
+      name: flight_identity
+      derivation: canonical-key-v2
+      of:
+      - flight_date
+      - carrier_code
+      - flight_number
+      - origin_airport
+      - dest_airport
+      - sched_dep_hhmm
+  properties:
+  - name: flight_date
+    logicalType: date
+    physicalType: DATE
+    required: true
+    mappingRole: dimension
+    description: Calendar date of the flight, profiled as DATE with 181 distinct dates from
+      2013-01-01 to 2013-06-30 (e.g. 2013-01-01), used as a flight dimension rather than the
+      event timestamp.
+  - name: carrier_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Two-character carrier code with 16 distinct values such as 9E, AA, and AS,
+      treated as a dimension that labels the operating carrier.
+  - name: flight_number
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Numeric flight number ranging from 1 to 8500 with 2,994 distinct values,
+      treated as an identifier dimension rather than a measure.
+  - name: origin_airport
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Origin airport code with 3 distinct values (EWR, JFK, LGA), used as a dimension
+      identifying the departure airport.
+  - name: sched_dep_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled local departure time encoded as HHMM from 500 to 2359 with 969
+      distinct values, treated as a time-of-day label dimension.
+  - name: dest_airport
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Destination airport code with 100 distinct values such as ABQ, ACK, and ALB,
+      used as a dimension identifying the arrival airport.
+  - name: tail_number
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Aircraft tail number, nullable at null_rate 0.009154 (1,521 nulls) and sampled
+      as D942DN, N0EGMQ, and N10156, treated as an equipment identifier dimension.
+  - name: is_cancelled
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    mappingRole: dimension
+    description: Cancellation flag with both false and true profiled and no nulls, treated
+      as a status dimension for the flight event.
+  - name: dep_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Actual local departure time encoded as HHMM, nullable at null_rate 0.029388
+      (4,883 nulls) with sampled values from 1 upward, treated as a time-of-day label dimension.
+  - name: dep_delay_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: measure
+    description: Departure delay in minutes, nullable at null_rate 0.029388 (4,883 nulls)
+      and sampled from -33 through negative values, treated as a measure because it is compared
+      and added across flights.
+  - name: arr_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Actual local arrival time encoded as HHMM, nullable at null_rate 0.0307 (5,101
+      nulls) with sampled values from 1 upward, treated as a time-of-day label dimension.
+  - name: sched_arr_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled local arrival time encoded as HHMM from 1 to 2359 with 1,134 distinct
+      values, treated as a time-of-day label dimension.
+  - name: arr_delay_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: measure
+    description: Arrival delay in minutes, nullable at null_rate 0.032981 (5,480 nulls) and
+      sampled from -86 upward, treated as a measure because it is compared and added across
+      flights.
+  - name: air_time_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: measure
+    description: Air time in minutes, nullable at null_rate 0.032981 (5,480 nulls) and sampled
+      from 20 upward to a maximum of 695, treated as a duration measure added across flights.
+  - name: distance_miles
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: measure
+    description: Great-circle route distance in miles, profiled from 80 to 4,983 with samples
+      such as 80, 94, and 96, treated as a distance measure summed across flights.
+  - name: sched_dep_hour_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled local departure hour from 5 to 23 with 19 distinct values, treated
+      as a time-of-day dimension.
+  - name: sched_dep_minute_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled local departure minute from 0 to 59 with 60 distinct values, treated
+      as a time-of-day dimension.
+  - name: departure_hour_utc
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: time
+    description: UTC departure timestamp profiled at hourly resolution from 2013-01-01T10:00:00
+      to 2013-07-01T03:00:00 (samples all at minute 00), used as the event time column at
+      hour grain.
+  - name: carrier_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Full carrier name with 16 distinct values such as Delta Air Lines Inc. and
+      JetBlue Airways, used as a descriptive carrier dimension.
+  - name: aircraft_manufacturer
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Aircraft manufacturer, nullable at null_rate 0.160426 (26,656 nulls) and
+      sampled as AGUSTA SPA, AIRBUS, and BOEING, treated as an equipment dimension.
+  - name: aircraft_model
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Aircraft model, nullable at null_rate 0.160426 (26,656 nulls) with 121 distinct
+      values such as 150, 172E, and 230, treated as an equipment dimension.
+  - name: aircraft_manufacture_year
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Aircraft manufacture year, nullable at null_rate 0.176531 (29,332 nulls)
+      and ranging from 1956 to 2013, treated as an equipment attribute dimension rather than
+      a measure.
+  - name: aircraft_seat_count
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Aircraft seat count, nullable at null_rate 0.160426 (26,656 nulls) and profiled
+      from 2 to 450, treated as an equipment capacity attribute dimension rather than an additive
+      flight measure.
+  - name: aircraft_engine_type
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Aircraft engine type, nullable at null_rate 0.160426 (26,656 nulls) with
+      6 distinct values such as Turbo-fan and Turbo-jet, treated as an equipment dimension.
+  - name: origin_airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Origin airport name with 3 distinct values such as John F. Kennedy International
+      Airport, used as a descriptive origin dimension.
+  - name: origin_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Origin municipality with 2 distinct values (New York and Newark), used as
+      a geographic dimension.
+  - name: origin_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Origin airport elevation in feet with 3 distinct values (13, 18, 21), treated
+      as an airport attribute dimension rather than a measure.
+  - name: origin_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Origin airport longest runway in feet with 3 distinct values (7,002, 11,000,
+      14,511), treated as an airport attribute dimension rather than a measure.
+  - name: dest_airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Destination airport name, nullable at null_rate 0.02089 (3,471 nulls) with
+      99 distinct values such as Akron Canton Regional Airport, used as a descriptive destination
+      dimension.
+  - name: dest_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Destination municipality, nullable at null_rate 0.02089 (3,471 nulls) with
+      95 distinct values such as Aguadilla and Akron, used as a geographic destination dimension.
+  - name: dest_iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Destination ISO region code, nullable at null_rate 0.02089 (3,471 nulls)
+      with 45 distinct values such as US-AL and US-AZ, used as a geographic destination dimension.
+  - name: dest_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Destination airport elevation in feet, nullable at null_rate 0.02089 (3,471
+      nulls) and profiled from 3 to 6,606, treated as an airport attribute dimension rather
+      than a measure.
+  - name: dest_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Destination airport longest runway in feet, nullable at null_rate 0.02089
+      (3,471 nulls) and profiled from 5,076 to 16,000, treated as an airport attribute dimension
+      rather than a measure.
+  - name: captured_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: dimension
+    description: Capture timestamp with only 16 profiled values between 2026-09-02T23:25:51
+      and 2026-09-02T23:26:06, treated as an ingestion metadata dimension rather than the
+      flight event time.
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: gold
+customProperties:
+- property: proposedBy
+  value: gold-mapping-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:2d19b75b44c2aa680549789ba634ee35b281fe90233870346553b2b1fc571e8b
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: propose

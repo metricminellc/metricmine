@@ -1,0 +1,175 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Aircraft registration with 3,322 distinct values matching the 3,322 row count and 0.0 null rate; samples (N10156, N102UW, etc.) confirm a stable registration format.",
+      "required": true,
+      "source_column": "tailnum",
+      "target_name": "tailnum"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "All 46 distinct values are integral (min 1956.0, max 2013.0), supporting a DECIMAL(38,9) to INTEGER cast. Null rate of 0.021072 (70 rows) means the column is retained as nullable.",
+      "required": false,
+      "source_column": "year",
+      "target_name": "year"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Aircraft category with exactly 3 distinct values ('Fixed wing multi engine', 'Fixed wing single engine', 'Rotorcraft') and 0.0 null rate; no transformation needed.",
+      "required": true,
+      "source_column": "type",
+      "target_name": "type"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Manufacturer name with 35 distinct values and 0.0 null rate; samples (BEECH, BELL, BOEING, AIRBUS) show free-text company names stored as-is.",
+      "required": true,
+      "source_column": "manufacturer",
+      "target_name": "manufacturer"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Aircraft model designation with 127 distinct values and 0.0 null rate; samples (172E, 210-5(205), 310Q) mix alphanumerics and punctuation, confirming a VARCHAR type.",
+      "required": true,
+      "source_column": "model",
+      "target_name": "model"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "Engine count with exactly 4 distinct integral values (1.0, 2.0, 3.0, 4.0) and 0.0 null rate; DECIMAL(38,9) to INTEGER cast is safe.",
+      "required": true,
+      "source_column": "engines",
+      "target_name": "engines"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "Seat count with 48 distinct integral values (min 2.0, max 450.0) and 0.0 null rate; DECIMAL(38,9) to INTEGER cast is safe.",
+      "required": true,
+      "source_column": "seats",
+      "target_name": "seats"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "Null rate of 0.993076 (3,299 of 3,322 rows) makes this extremely sparse; the 13 non-null values (min 90.0, max 432.0) are integral, supporting an INTEGER cast. Retained as nullable to preserve the 23 rows that carry a speed value.",
+      "required": false,
+      "source_column": "speed",
+      "target_name": "speed"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Engine type with 6 distinct values ('Reciprocating', 'Turbo-fan', 'Turbo-prop', 'Turbo-shaft', 'Turbo-jet', '4 Cycle') and 0.0 null rate.",
+      "required": true,
+      "source_column": "engine",
+      "target_name": "engine"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Airbyte capture metadata (is_airbyte_metadata: true) with UUID sample values; excluded as a pipeline artifact, not a business column.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Airbyte extraction timestamp (is_airbyte_metadata: true) with a single distinct value (2026-09-02T23:26:22); excluded as a capture-tool artifact.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "Airbyte metadata JSON (is_airbyte_metadata: true) containing only '{}' across all 3,322 rows; excluded as a pipeline artifact.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    },
+    {
+      "action": "derive_flag",
+      "logical_type": "boolean",
+      "null_handling": "not_applicable",
+      "physical_type": "BOOLEAN",
+      "rationale": "Derived from the 'type' column's distinct value 'Rotorcraft' (1 of 3 values); provides a quick boolean filter for rotorcraft records without string comparison downstream.",
+      "required": true,
+      "source_column": "type",
+      "target_name": "is_rotorcraft"
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "row_count is 3,322 and duplicate_row_rate is 0.0; no exact duplicate rows exist in bronze, so no deduplication is performed.",
+      "value": "none-required"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "tailnum has distinct_count 3,322 equal to row_count 3,322 with 0.0 null rate, making it the natural single-column grain that identifies one aircraft record.",
+      "value": "tailnum"
+    },
+    {
+      "key": "decisionDroppedMetadata",
+      "rationale": "_airbyte_raw_id, _airbyte_extracted_at, and _airbyte_meta are all marked is_airbyte_metadata: true and carry no business meaning; they are dropped from the silver contract.",
+      "value": "3-airbyte-columns-excluded"
+    },
+    {
+      "key": "decisionDecimalToInteger",
+      "rationale": "All four DECIMAL(38,9) columns (year, engines, seats, speed) show exclusively integral sample and distinct values; casting to INTEGER removes unnecessary decimal precision without data loss.",
+      "value": "year-engines-seats-speed-cast-integer"
+    },
+    {
+      "key": "decisionSpeedSparse",
+      "rationale": "speed has a null rate of 0.993076 (3,299 nulls out of 3,322 rows); the 23 populated values (distinct 13, range 90–432) are retained as nullable rather than dropped or imputed.",
+      "value": "retained-nullable-at-99pct-null"
+    },
+    {
+      "key": "decisionIsRotorcraft",
+      "rationale": "A boolean is_rotorcraft flag is derived from type = 'Rotorcraft' (1 of 3 distinct values) to support quick rotorcraft filtering without downstream string comparisons.",
+      "value": "derived-from-type"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "tailnum"
+  ],
+  "limitations": "Three Airbyte capture columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta) were dropped as pipeline metadata. The speed column is sparsely populated (null rate 0.993076), reflecting that the source dataset carries a maximum speed for only 23 of 3,322 aircraft. The year column has 70 nulls (null rate 0.021072). No value-level imputation or row exclusion was performed for any column.",
+  "purpose": "Silver-cleansed inventory of New York City-registered general-aviation aircraft, one row per tail number, ready for downstream consumption by fleet analytics, airspace studies, and regulatory reporting.",
+  "target_table": "silver_nyc_planes",
+  "usage": "Read one row per tailnum; the table is deduplicated at the grain of tailnum. Filter is_rotorcraft = true to isolate helicopters and gyroplanes. The year and speed columns are nullable and should be handled explicitly in aggregations; no imputation has been applied."
+}

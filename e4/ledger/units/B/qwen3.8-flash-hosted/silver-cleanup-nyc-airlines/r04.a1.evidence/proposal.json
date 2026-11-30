@@ -1,0 +1,100 @@
+{
+  "columns": [
+    {
+      "action": "rename",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Bronze `carrier` has `null_count` 0, `distinct_count` 16, and sample values such as `AA` and `DL`; these zero-null, distinct two-letter codes support a required silver identifier renamed to `airline_code`.",
+      "required": true,
+      "source_column": "carrier",
+      "target_name": "airline_code"
+    },
+    {
+      "action": "rename",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Bronze `name` has `null_count` 0, `distinct_count` 16, and sample values such as `Delta Air Lines Inc.`; it is retained as text and renamed to `airline_name` for business clarity.",
+      "required": true,
+      "source_column": "name",
+      "target_name": "airline_name"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "Bronze `_airbyte_raw_id` has `is_airbyte_metadata` true, `null_count` 0, and `distinct_count` 16, so it is a capture-tool artifact and is dropped.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "Bronze `_airbyte_extracted_at` has `is_airbyte_metadata` true, `null_count` 0, and `distinct_count` 1 with sample value `2026-09-02T23:26:17`; it is extraction metadata and is dropped.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "Bronze `_airbyte_meta` has `is_airbyte_metadata` true, `null_count` 0, and `distinct_count` 1 with sample value `{}`; it is capture metadata and is dropped.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionDuplicateRows",
+      "rationale": "Bronze `dataset.row_count` is 16 and `dataset.duplicate_row_rate` is 0.0, so the profile gives no evidence of exact duplicate rows and silver proposes no dedupe filtering.",
+      "value": "none-observed"
+    },
+    {
+      "key": "decisionMetadataColumns",
+      "rationale": "Three source columns are marked `is_airbyte_metadata` true (`_airbyte_raw_id`, `_airbyte_extracted_at`, `_airbyte_meta`), each with `null_count` 0; they are capture artifacts rather than airline business fields and are proposed with `action: drop`.",
+      "value": "dropped-airbyte-metadata"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "Bronze `row_count` is 16 while `carrier` has `distinct_count` 16 and `null_count` 0, so the carrier code is the smallest defended grain for `silver_nyc_airlines`.",
+      "value": "one-airline-per-code"
+    },
+    {
+      "key": "decisionColumnRenaming",
+      "rationale": "Bronze `carrier` and `name` are renamed to `airline_code` and `airline_name` to make silver targets explicit while preserving the evidence of 16 distinct values and 0 nulls for each column.",
+      "value": "business-snake-case-names"
+    },
+    {
+      "key": "decisionNullHandling",
+      "rationale": "The retained business columns `carrier` and `name` both have `null_rate` 0.0 and `null_count` 0, so they are proposed as required with `null_handling: not_applicable`.",
+      "value": "required-zero-null-business-columns"
+    },
+    {
+      "key": "decisionTypeHandling",
+      "rationale": "Profile physical types for `carrier` and `name` are `VARCHAR`, and sample values are textual codes and names, so they remain `VARCHAR`/string without strict casting.",
+      "value": "text-preserving-no-cast"
+    },
+    {
+      "key": "decisionDerivedFlags",
+      "rationale": "The profile sample values for `carrier` and `name` show ordinary codes and names without a record-kind prefix or marker, so no `derive_flag` target is proposed.",
+      "value": "none-proposed"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "airline_code"
+  ],
+  "limitations": "This proposal is based only on the bronze profile: 16 rows, `duplicate_row_rate` 0.0, and `null_rate` 0.0 for both business columns. It assumes the observed uniqueness of `carrier` continues in the warehouse, and it does not preserve Airbyte capture fields or resolve any duplicate or null patterns that may appear in future loads.",
+  "purpose": "Silver `silver_nyc_airlines` is a cleaned, one-row-per-airline-code reference table for airline identity attributes used to join and enrich operational or analytics datasets.",
+  "target_table": "silver_nyc_airlines",
+  "usage": "Read this table as one airline reference row per carrier code; join flight, booking, or operational data to `silver_nyc_airlines` using `airline_code`. Consumers do not need to filter flagged rows because no derived flag was proposed, and they should not rely on dropped Airbyte metadata fields as business identifiers."
+}

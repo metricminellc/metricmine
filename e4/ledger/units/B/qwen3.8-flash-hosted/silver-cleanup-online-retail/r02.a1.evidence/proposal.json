@@ -1,0 +1,185 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "invoice has null_rate 0.0 and distinct_count 2330, with sample values such as 489434; it is kept as a text identifier to avoid assuming numeric semantics.",
+      "required": true,
+      "source_column": "invoice",
+      "target_name": "invoice"
+    },
+    {
+      "action": "rename",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "stockcode has null_rate 0.0 and distinct_count 3141, with mixed alphanumeric samples such as 10002R and 10123C; it is renamed to snake_case and retained as text.",
+      "required": true,
+      "source_column": "stockcode",
+      "target_name": "stock_code"
+    },
+    {
+      "action": "rename",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "description has null_count 228 and null_rate 0.005041 across row_count 45228; it is renamed to product_description and retained as nullable text.",
+      "required": false,
+      "source_column": "description",
+      "target_name": "product_description"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "quantity has null_rate 0.0, min -1395.0, max 5184.0, and integral samples such as -1395.0 and -1043.0, supporting a cast to INTEGER.",
+      "required": true,
+      "source_column": "quantity",
+      "target_name": "quantity"
+    },
+    {
+      "action": "rename_and_cast",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "invoicedate has null_rate 0.0 and distinct_count 2004, and samples are ISO-shaped such as 2009-12-01 07:45:00; it is renamed and cast to TIMESTAMP.",
+      "required": true,
+      "source_column": "invoicedate",
+      "target_name": "invoice_date"
+    },
+    {
+      "action": "keep",
+      "logical_type": "number",
+      "null_handling": "not_applicable",
+      "physical_type": "DECIMAL(38,9)",
+      "rationale": "price has null_rate 0.0, min 0.0, max 1998.49, and samples such as 0.04 and 0.1; DECIMAL(38,9) preserves numeric precision.",
+      "required": true,
+      "source_column": "price",
+      "target_name": "price"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "customer_id has null_count 13468 and null_rate 0.29778, but min 12346.0, max 18287.0, and integral samples support casting non-null values to INTEGER while retaining nulls.",
+      "required": false,
+      "source_column": "customer_id",
+      "target_name": "customer_id"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "country has null_rate 0.0 and distinct_count 24, with samples such as Australia and EIRE; it is kept as a required low-cardinality text column.",
+      "required": true,
+      "source_column": "country",
+      "target_name": "country"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "_airbyte_raw_id is marked is_airbyte_metadata true, has null_rate 0.0 and distinct_count 45228, matching row_count 45228; it is capture metadata and is dropped.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "_airbyte_extracted_at is marked is_airbyte_metadata true, has distinct_count 2, and distinct values 2026-07-27T10:24:46 and 2026-07-27T10:24:47; it is capture metadata and is dropped.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "_airbyte_meta is marked is_airbyte_metadata true, has null_rate 0.0 and distinct_count 1 with value {}; it is capture metadata and is dropped.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    },
+    {
+      "action": "derive_flag",
+      "logical_type": "boolean",
+      "null_handling": "not_applicable",
+      "physical_type": "BOOLEAN",
+      "rationale": "quantity has min -1395.0 and samples such as -1395.0 and -1043.0, showing negative quantities; a boolean flag is derived so consumers can filter return-like rows.",
+      "required": true,
+      "source_column": "quantity",
+      "target_name": "is_negative_quantity"
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionAirbyteMetadata",
+      "rationale": "The profile marks _airbyte_raw_id, _airbyte_extracted_at, and _airbyte_meta with is_airbyte_metadata true; they are dropped rather than retained in silver.",
+      "value": "excluded-as-capture-artifacts"
+    },
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "The profile reports row_count 45228 and duplicate_row_rate 0.011188, so exact duplicate business rows are removed from silver after capture metadata is dropped.",
+      "value": "removed-after-metadata-drop"
+    },
+    {
+      "key": "decisionDedupeKeys",
+      "rationale": "Deduplication uses invoice, stock_code, product_description, quantity, invoice_date, price, customer_id, and country because exact duplicates should be defined across all retained business values.",
+      "value": "all-business-columns"
+    },
+    {
+      "key": "decisionNullProductDescription",
+      "rationale": "description has null_count 228 and null_rate 0.005041, so product_description is retained as nullable instead of imputing or failing null rows.",
+      "value": "retained-nullable"
+    },
+    {
+      "key": "decisionNullCustomerId",
+      "rationale": "customer_id has null_count 13468 and null_rate 0.29778, so nulls are retained because the profile shows a substantial share of rows without a customer identifier.",
+      "value": "retained-nullable"
+    },
+    {
+      "key": "decisionNegativeQuantity",
+      "rationale": "quantity has min -1395.0 and samples including -1395.0 and -1043.0; negative rows are kept and is_negative_quantity is derived for downstream filtering.",
+      "value": "flagged-not-removed"
+    },
+    {
+      "key": "decisionCasts",
+      "rationale": "quantity and customer_id have integral min/max and samples, and invoicedate samples are ISO-shaped such as 2009-12-01 07:45:00, supporting the proposed casts.",
+      "value": "safe-integral-and-timestamp-casts"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "invoice and stock_code both have null_rate 0.0 and distinct_count 2330 and 3141, respectively, making them the smallest plausible invoice-line grain; a reviewer should measure uniqueness against the warehouse and expand the grain if repeated lines remain.",
+      "value": "invoice-and-stock-code"
+    }
+  ],
+  "dedupe_keys": [
+    "invoice",
+    "stock_code",
+    "product_description",
+    "quantity",
+    "invoice_date",
+    "price",
+    "customer_id",
+    "country"
+  ],
+  "dedupe_strategy": "exact_duplicates",
+  "grain_keys": [
+    "invoice",
+    "stock_code"
+  ],
+  "limitations": "Cleanup does not impute the 0.29778 null customer_id rate or the 0.005041 null product_description rate, removes only exact business duplicates from the reported 0.011188 duplicate_row_rate, and declares invoice plus stock_code as the grain without warehouse-measured proof that no repeated invoice lines remain.",
+  "purpose": "The silver table is a cleaned invoice-line view of bronze.online_retail_ii, removing Airbyte capture artifacts, normalizing names and types, and retaining sales and return rows for downstream analysis and reporting.",
+  "target_table": "silver_online_retail_ii",
+  "usage": "Read one row per cleaned invoice line keyed primarily by invoice and stock_code; filter is_negative_quantity to isolate rows with negative quantity, treat customer_id as optionally null, and trim product_description whitespace if consumers need presentation-level text."
+}

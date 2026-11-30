@@ -1,0 +1,221 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T09:34:13.415000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_runways
+name: Silver ourairports runways
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: silver_ourairports_runways is the cleaned runway table from the OurAirports source,
+    one row per runway, with the Airbyte capture columns removed, identifier columns typed
+    as integers and flag columns typed as booleans; it feeds airport infrastructure and runway-geometry
+    analysis and joins to an airport dimension on airport_ref or airport_ident.
+  usage: Read one row per runway keyed on id. lighted and closed are booleans, and the le_*
+    and he_* columns describe the low and high ends of each runway; consumers must deliberately
+    filter rather than assume completeness, since roughly 22% of coordinate and heading values
+    are null, about 89% of displaced thresholds are null, and le_ident/he_ident can hold the
+    placeholders '-' and '.'.
+  limitations: Cleanup dropped the three _airbyte_* capture columns, performed no dedupe because
+    duplicate_row_rate was 0.0 over 10760 rows, did not remove or impute any null, and left
+    placeholder ident values untouched. Coordinate and heading gaps (null rates 0.220911 to
+    0.228346), the sparse displaced thresholds (0.884201 and 0.899907) and surface (0.022955)
+    remain, and he_heading_degt reaches 362.0, above the expected 0-360 range, which the profile
+    gives no safe basis to correct.
+schema:
+- name: silver_ourairports_runways
+  physicalName: silver_ourairports_runways
+  logicalType: object
+  physicalType: table
+  description: silver_ourairports_runways is the cleaned runway table from the OurAirports
+    source, one row per runway, with the Airbyte capture columns removed, identifier columns
+    typed as integers and flag columns typed as booleans; it feeds airport infrastructure
+    and runway-geometry analysis and joins to an airport dimension on airport_ref or airport_ident.
+  properties:
+  - name: id
+    logicalType: integer
+    physicalType: BIGINT
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: id lands as VARCHAR with null_rate 0.0 and distinct_count 10760 equal to
+      the table's 10760 rows, and all ten samples are digit-only strings ('232758', '232770'),
+      so it is cast to BIGINT as the runway key.
+  - name: airport_ref
+    logicalType: integer
+    physicalType: BIGINT
+    required: true
+    description: airport_ref has null_rate 0.0 and digit-only samples ('10309', '1058'), so
+      the VARCHAR reference is cast to BIGINT; its 7591 distinct values against 10760 rows
+      are consistent with many runways per airport.
+  - name: airport_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: airport_ident keeps text with null_rate 0.0 because its 7591 distinct samples
+      mix letters and leading zeros ('03N', '07FA', '0CO2'), which an integer cast would corrupt.
+  - name: length_ft
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: length_ft lands as DECIMAL(38,9) with null_rate 0.007993 (86 nulls) and observed
+      range 0.0 to 16798.0; casting to DOUBLE preserves that range and the sampled values
+      (0.0, 44.0) while dropping the oversized scale.
+  - name: width_ft
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: width_ft has null_rate 0.082528 (888 nulls) with min 1.0 and max 7000.0 and
+      integral samples (1.0, 26.0), so DECIMAL(38,9) is narrowed to DOUBLE.
+  - name: surface
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: surface is free-text pavement codes with distinct_count 239 and samples such
+      as 'ASPH-CONC-G' and 'ASPH 71/F/C/X/T'; null_rate 0.022955 is retained rather than imputed.
+  - name: lighted
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: lighted lands as DECIMAL(38,9) but carries only distinct_values [0.0, 1.0]
+      across 10760 rows with null_rate 0.0, so it is cast to BOOLEAN.
+  - name: closed
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: closed also shows only distinct_values [0.0, 1.0] with null_rate 0.0, so
+      the decimal flag is cast to BOOLEAN.
+  - name: le_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: le_ident has distinct_count 199 and null_rate 0.001022 (11 nulls); samples
+      include the placeholders '-' and '.' as well as '01C', so it stays text with nulls retained.
+  - name: le_latitude_deg
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: le_latitude_deg has null_rate 0.220911 (2377 nulls) and range -62.187801
+      to 82.512802; the DECIMAL(38,9) samples (-62.187801, -51.824402) are carried into DOUBLE
+      unchanged.
+  - name: le_longitude_deg
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: le_longitude_deg runs from -179.881256 to 179.338837 with null_rate 0.221283
+      (2381 nulls), so it is cast to DOUBLE and left nullable.
+  - name: le_elevation_ft
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: le_elevation_ft spans -1246.0 to 13202.0 including negative samples (-184.0,
+      -69.0) with null_rate 0.276301, cast from DECIMAL(38,9) to DOUBLE and retained nullable.
+  - name: le_heading_degt
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: le_heading_degt has null_rate 0.228346 and range 0.0 to 360.0 with fractional
+      samples (0.2, 1.12), so the 9-decimal DECIMAL is cast to DOUBLE to keep the fractions.
+  - name: le_displaced_threshold_ft
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: le_displaced_threshold_ft is sparsely populated at null_rate 0.884201 (9514
+      of 10760 rows null) with observed range 1.0 to 4250.0; the nulls are retained and the
+      decimal is cast to DOUBLE.
+  - name: he_ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: he_ident has distinct_count 177 and null_rate 0.004926 (53 nulls), with placeholder
+      samples '-' and '.' alongside '01L', so it stays text and nulls are retained.
+  - name: he_latitude_deg
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: he_latitude_deg has null_rate 0.222212 (2391 nulls) and range -62.193901
+      to 82.522797; the samples (-62.193901, -51.823898) fit DOUBLE, so the decimal is cast.
+  - name: he_longitude_deg
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: he_longitude_deg runs -179.873184 to 179.343002 with null_rate 0.222212,
+      cast from DECIMAL(38,9) to DOUBLE and left nullable.
+  - name: he_elevation_ft
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: he_elevation_ft spans -1210.0 to 13314.0 with null_rate 0.276208 (2972 nulls)
+      and negative samples (-181.0, -69.0), so it is cast to DOUBLE with nulls retained.
+  - name: he_heading_degt
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: he_heading_degt has null_rate 0.227138 and range 0.0 to 362.0 with fractional
+      samples (0.1, 0.9); the decimal is cast to DOUBLE and the out-of-range maximum 362.0
+      is left for review rather than corrected.
+  - name: he_displaced_threshold_ft
+    logicalType: number
+    physicalType: DOUBLE
+    required: false
+    description: he_displaced_threshold_ft is the sparsest column at null_rate 0.899907 (9683
+      nulls) with observed range 10.0 to 4790.0; nulls are retained and the decimal is cast
+      to DOUBLE.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT id
+        FROM silver.silver_ourairports_runways
+        GROUP BY id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:02990e96b848ac4edf287fdcca8136ca6b04008ab98d2a2f5287e450b0eecb33
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionGrain
+  value: runway-id
+- property: decisionExactDuplicates
+  value: none-detected
+- property: decisionCaptureColumns
+  value: dropped-as-capture-artifacts
+- property: decisionIdentifierCasts
+  value: cast-to-bigint
+- property: decisionFlagColumns
+  value: decimal-flags-to-boolean
+- property: decisionMeasurementPrecision
+  value: decimal-to-double
+- property: decisionSparseNulls
+  value: retained-nullable
+- property: decisionPlaceholderIdents
+  value: retained-as-landed
+- property: decisionHeadingRange
+  value: retained-out-of-range

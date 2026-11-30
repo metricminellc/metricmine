@@ -1,0 +1,143 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T07:19:12.735000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_online_retail_ii
+name: Silver online retail ii
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver line-item table for the Online Retail II dataset. Each row is one product
+    purchased or returned on one invoice at one point in time. Feeds revenue analytics, product-mix
+    reporting, return-rate tracking, and customer-spend rollups.
+  usage: Read as one row per (invoice, stockcode, invoicedate) grain. Join to a customer dimension
+    on customer_id when the value is non-null (≈ 70 % of rows carry a customer). Filter quantity
+    < 0 to isolate return/credit lines. Price is in the source currency with two decimal places.
+    Country is a small closed set (24 values) suitable for direct grouping.
+  limitations: Three Airbyte capture columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta)
+    were dropped. Approximately 1.12 % of rows were exact duplicates and have been collapsed.
+    customer_id is null in ≈ 30 % of rows and is retained as nullable; no imputation was applied.
+    description is null in ≈ 0.5 % of rows. Type-cast confidence rests on the profiler's ten-sample
+    window per column; the invoicedate and quantity casts are validated by the samples and
+    min/max shown but a full-population scan is recommended before production.
+schema:
+- name: silver_online_retail_ii
+  physicalName: silver_online_retail_ii
+  logicalType: object
+  physicalType: table
+  description: Silver line-item table for the Online Retail II dataset. Each row is one product
+    purchased or returned on one invoice at one point in time. Feeds revenue analytics, product-mix
+    reporting, return-rate tracking, and customer-spend rollups.
+  properties:
+  - name: invoice
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: null_rate 0.0, distinct_count 2,330; samples are sequential numeric strings
+      (489434–489443) identifying each invoice. Retained as the leading grain key.
+  - name: stockcode
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: null_rate 0.0, distinct_count 3,141; samples include letter-suffixed codes
+      (10002R, 10123C, 10123G) so the column must remain VARCHAR to preserve the alphabetic
+      suffix. Part of the grain.
+  - name: description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate 0.005041 (228 nulls of 45,228 rows); samples are product names
+      with occasional leading/trailing whitespace. Retained nullable.
+  - name: quantity
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Source DECIMAL(38,9), 233 distinct values, min −1395.0, max 5184.0; all ten
+      samples are whole numbers, justifying a cast to INTEGER. Negative values denote returns.
+  - name: invoicedate
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 3
+    description: Source VARCHAR, 2,004 distinct values, null_rate 0.0; all ten samples are
+      ISO-formatted 'YYYY-MM-DD HH:MM:SS' strings (e.g. 2009-12-01 07:45:00), supporting a
+      safe cast to TIMESTAMP. Part of the grain.
+  - name: price
+    logicalType: number
+    physicalType: DECIMAL(10,2)
+    required: true
+    description: Source DECIMAL(38,9), 295 distinct values, min 0.0, max 1998.49; samples
+      show at most two decimal places (0.04, 0.18, 1998.49), so the column is narrowed to
+      DECIMAL(10,2).
+  - name: customer_id
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Source DECIMAL(38,9), 1,045 distinct values, min 12346.0, max 18287.0; all
+      samples are integral, justifying INTEGER. null_rate 0.29778 (13,468 nulls) reflects
+      anonymous or in-store purchases; retained nullable.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0, 24 distinct values (Australia, EIRE, France, …); a small closed
+      set of country names. Kept as VARCHAR.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (invoice, stockcode, invoicedate) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT invoice, stockcode, invoicedate
+        FROM silver.silver_online_retail_ii
+        GROUP BY invoice, stockcode, invoicedate
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:79f801e1d8182ee55a32a0e3323134a27fec839c5a5478edfb8f5683cf5221f0
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: deduped-on-grain
+- property: decisionGrain
+  value: invoice-stockcode-invoicedate
+- property: decisionAirbyteMetadataDropped
+  value: excluded-as-capture-artifacts
+- property: decisionQuantityCast
+  value: decimal-to-integer
+- property: decisionInvoicedateCast
+  value: varchar-to-timestamp
+- property: decisionPriceCast
+  value: decimal-to-decimal-10-2
+- property: decisionCustomerIdNullable
+  value: retained-nullable

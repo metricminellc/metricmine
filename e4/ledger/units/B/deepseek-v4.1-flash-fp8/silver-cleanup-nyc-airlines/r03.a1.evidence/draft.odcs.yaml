@@ -1,0 +1,102 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T09:34:34.306000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_airlines
+name: Silver nyc airlines
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'Silver carrier reference for the NYC airline dataset: it maps the two-letter carrier
+    code to the airline''s full business name for the 16 carriers present in bronze.nyc_airlines,
+    and it feeds carrier-code resolution and labelling in downstream flight facts and reporting.'
+  usage: Read one row per carrier code and join to flight-level data on carrier to attach
+    carrier_name. Both columns are fully populated and unique in the profile, so no filtering,
+    deduplication or null coalescing is needed before joining; treat the pair (carrier, carrier_name)
+    as a 1:1 lookup and resolve any new code against this table rather than hard-coding names
+    in queries.
+  limitations: The cleanup was scoped to a 16-row profile with duplicate_row_rate 0.0 and
+    null_rate 0.0 on both business columns, so no deduplication, null remediation or type
+    coercion was exercised and none can be attested beyond that sample. The three capture
+    columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta) are dropped, so capture
+    timestamps and raw ids are not available in silver and lineage must come from the loader.
+    Truncation caps were not hit by any sampled value, but the profile cannot show whether
+    a carrier code was ever reassigned or retired over time.
+schema:
+- name: silver_nyc_airlines
+  physicalName: silver_nyc_airlines
+  logicalType: object
+  physicalType: table
+  description: 'Silver carrier reference for the NYC airline dataset: it maps the two-letter
+    carrier code to the airline''s full business name for the 16 carriers present in bronze.nyc_airlines,
+    and it feeds carrier-code resolution and labelling in downstream flight facts and reporting.'
+  properties:
+  - name: carrier
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Two-letter airline code, fully populated (null_rate 0.0, null_count 0) with
+      16 distinct values such as 'AA', 'DL', 'UA' and 'WN' across the 16 landed rows; kept
+      as VARCHAR because the samples are short alphabetic codes rather than numbers.
+  - name: carrier_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Full airline names ('Delta Air Lines Inc.', 'Southwest Airlines Co.', 'Virgin
+      America') with null_rate 0.0 and distinct_count 16, matching the 16 carrier codes one-for-one;
+      renamed from the ambiguous landed 'name' to carrier_name so the column reads as the
+      carrier's business name.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (carrier) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT carrier
+        FROM silver.silver_nyc_airlines
+        GROUP BY carrier
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:563ce524575653bb56c6486fca096627efd990b3d17b0b48912886100b1cda22
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-detected
+- property: decisionGrain
+  value: one-row-per-carrier-code
+- property: decisionCarrierNameRename
+  value: renamed-for-clarity
+- property: decisionDroppedCaptureColumns
+  value: excluded-as-capture-artifacts
+- property: decisionNullHandling
+  value: retained-strict-required
+- property: decisionCarrierCodeFormat
+  value: kept-as-text-no-recast

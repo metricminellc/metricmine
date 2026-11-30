@@ -1,0 +1,210 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T07:07:40.052000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_flights
+name: Silver nyc flights
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver flight operational records for analyzing scheduled and actual departure,
+    arrival, delay, route, and timing patterns.
+  usage: Use year, month, day, carrier, flight, origin, dest, and sched_dep_time to identify
+    a scheduled flight instance, and filter nullable dep_time, arr_time, dep_delay, arr_delay,
+    air_time, and tailnum when computing actual performance.
+  limitations: Uniqueness is declared from profile evidence, not warehouse verification; duplicate_row_rate
+    is 0.0 but grain violations remain possible; operational nulls up to 3.3% are retained;
+    no derived flags were added because no clear record-kind sample pattern was observed.
+schema:
+- name: silver_nyc_flights
+  physicalName: silver_nyc_flights
+  logicalType: object
+  physicalType: table
+  description: Silver flight operational records for analyzing scheduled and actual departure,
+    arrival, delay, route, and timing patterns.
+  properties:
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Profile shows distinct_count 1 with value 2013.0 and null_rate 0.0, supporting
+      required INTEGER.
+  - name: month
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: Profile shows distinct_values 1.0 through 6.0 and null_rate 0.0, supporting
+      required INTEGER.
+  - name: day
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 3
+    description: Profile shows distinct_count 31 with min 1.0 and max 31.0, supporting required
+      INTEGER.
+  - name: dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Profile shows null_count 4883, null_rate 0.029388, min 1.0 and max 2400.0,
+      so retain nullable and cast integral DECIMAL to INTEGER.
+  - name: sched_dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 8
+    description: Profile shows null_rate 0.0, distinct_count 969, min 500.0 and max 2359.0,
+      supporting required INTEGER.
+  - name: dep_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Profile shows null_count 4883, null_rate 0.029388, min -33.0 and max 1301.0,
+      so retain nullable INTEGER.
+  - name: arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Profile shows null_count 5101, null_rate 0.0307, min 1.0 and max 2400.0,
+      so retain nullable INTEGER.
+  - name: sched_arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Profile shows null_rate 0.0, distinct_count 1134, min 1.0 and max 2359.0,
+      supporting required INTEGER.
+  - name: arr_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Profile shows null_count 5480, null_rate 0.032981, min -86.0 and max 1272.0,
+      so retain nullable INTEGER.
+  - name: carrier
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 4
+    description: Profile shows null_rate 0.0 and distinct_values 16 airline codes, so keep
+      required VARCHAR.
+  - name: flight
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 5
+    description: Profile shows null_rate 0.0, distinct_count 2994, min 1.0 and max 8500.0,
+      supporting required INTEGER.
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Profile shows null_count 1521, null_rate 0.009154, and sample values such
+      as N0EGMQ and D942DN, so keep nullable VARCHAR.
+  - name: origin
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 6
+    description: Profile shows null_rate 0.0 and distinct_values EWR, JFK, LGA, so keep required
+      VARCHAR.
+  - name: dest
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 7
+    description: Profile shows null_rate 0.0, distinct_count 100, and sample values such as
+      ABQ and ATL, so keep required VARCHAR.
+  - name: air_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Profile shows null_count 5480, null_rate 0.032981, min 20.0 and max 695.0,
+      so retain nullable INTEGER.
+  - name: distance
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Profile shows null_rate 0.0, distinct_count 203, min 80.0 and max 4983.0,
+      supporting required INTEGER.
+  - name: hour
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Profile shows null_rate 0.0 and distinct_values 5.0 through 23.0, supporting
+      required INTEGER.
+  - name: minute
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Profile shows null_rate 0.0, distinct_count 60, min 0.0 and max 59.0, supporting
+      required INTEGER.
+  - name: time_hour
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: Profile shows null_rate 0.0, distinct_count 3439, and ISO sample values like
+      2013-01-01T10:00:00Z, supporting VARCHAR to TIMESTAMP.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (year, month, day, carrier, flight, origin,
+      dest, sched_dep_time) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT year, month, day, carrier, flight, origin, dest, sched_dep_time
+        FROM silver.silver_nyc_flights
+        GROUP BY year, month, day, carrier, flight, origin, dest, sched_dep_time
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:49b479ac0612017571579cc02b0b7e592474551a14d3adff6e06c01139bdadce
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none
+- property: decisionGrain
+  value: carrier-flight-origin-dest-date-sched-dep
+- property: decisionDroppedAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionNullableOperationalFields
+  value: retained-nullable
+- property: decisionStrictIntegralCasts
+  value: cast-integral-decimals-to-integer
+- property: decisionTimeHourCast
+  value: cast-iso-text-to-timestamp
+- property: decisionRecordKindFlags
+  value: no-derived-flags

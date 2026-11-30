@@ -1,0 +1,280 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0 and distinct_count 10,760 equals row_count 10,760, confirming a unique runway identifier; samples are integral strings (\"232758\", \"232759\") kept as text because the column is an identifier, not a measure.",
+      "required": true,
+      "source_column": "id",
+      "target_name": "id"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0; distinct_count 7,591 airport reference numbers (samples \"10309\", \"10366\") that link runways to the airport master; retained as text to preserve leading-zero or non-numeric refs.",
+      "required": true,
+      "source_column": "airport_ref",
+      "target_name": "airport_ref"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0; distinct_count 7,591 ICAO identifiers (samples \"03N\", \"07FA\", \"0CO2\") that are inherently variable-length text and must not be coerced to a numeric type.",
+      "required": true,
+      "source_column": "airport_ident",
+      "target_name": "airport_ident"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.008 (86 nulls of 10,760); all ten samples are integral (0.0–44.0, max 16,798.0) justifying a DECIMAL(38,9)→INTEGER cast; nullable because 86 rows lack a published length.",
+      "required": false,
+      "source_column": "length_ft",
+      "target_name": "length_ft"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.083 (888 nulls); all samples integral (1.0–26.0, max 7,000.0) supporting DECIMAL(38,9)→INTEGER; retained nullable to preserve the 888 unmeasured rows.",
+      "required": false,
+      "source_column": "width_ft",
+      "target_name": "width_ft"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.023 (247 nulls); distinct_count 239 free-text surface codes (\"ASP\", \"ASP-G\", \"ASPH 71/F/C/X/T\"); kept as text because the code set is open-ended and mixes slashes and hyphens.",
+      "required": false,
+      "source_column": "surface",
+      "target_name": "surface"
+    },
+    {
+      "action": "cast",
+      "logical_type": "boolean",
+      "null_handling": "not_applicable",
+      "physical_type": "BOOLEAN",
+      "rationale": "null_rate 0.0; distinct_values [0.0, 1.0] with min 0.0 max 1.0 confirm a binary flag; cast from DECIMAL(38,9) to BOOLEAN so consumers can filter directly.",
+      "required": true,
+      "source_column": "lighted",
+      "target_name": "lighted"
+    },
+    {
+      "action": "cast",
+      "logical_type": "boolean",
+      "null_handling": "not_applicable",
+      "physical_type": "BOOLEAN",
+      "rationale": "null_rate 0.0; distinct_values [0.0, 1.0] with min 0.0 max 1.0 confirm a binary closure flag; cast from DECIMAL(38,9) to BOOLEAN for unambiguous true/false semantics.",
+      "required": true,
+      "source_column": "closed",
+      "target_name": "closed"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.001 (11 nulls); distinct_count 199 runway designators (\"-12\", \".\", \"01C\", \"01L\", \"01R\") that include punctuation and variable width; kept as text.",
+      "required": false,
+      "source_column": "le_ident",
+      "target_name": "le_ident"
+    },
+    {
+      "action": "cast",
+      "logical_type": "number",
+      "null_handling": "retain_null",
+      "physical_type": "DECIMAL(10,6)",
+      "rationale": "null_rate 0.221 (2,377 nulls); samples span -62.187801 to 82.512802 with up to six decimal places; tightened from DECIMAL(38,9) to DECIMAL(10,6) which covers the full ±90° latitude range at 1 m resolution.",
+      "required": false,
+      "source_column": "le_latitude_deg",
+      "target_name": "le_latitude_deg"
+    },
+    {
+      "action": "cast",
+      "logical_type": "number",
+      "null_handling": "retain_null",
+      "physical_type": "DECIMAL(10,6)",
+      "rationale": "null_rate 0.221 (2,381 nulls); samples span -179.881256 to 179.338837; tightened from DECIMAL(38,9) to DECIMAL(10,6) to cover the ±180° range at ~0.11 m resolution.",
+      "required": false,
+      "source_column": "le_longitude_deg",
+      "target_name": "le_longitude_deg"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.276 (2,973 nulls); all ten samples integral (-1246.0 to -69.0, max 13,202.0) justifying DECIMAL(38,9)→INTEGER; nullable because 27.6% of rows lack a published threshold elevation.",
+      "required": false,
+      "source_column": "le_elevation_ft",
+      "target_name": "le_elevation_ft"
+    },
+    {
+      "action": "cast",
+      "logical_type": "number",
+      "null_handling": "retain_null",
+      "physical_type": "DECIMAL(6,2)",
+      "rationale": "null_rate 0.228 (2,457 nulls); samples include non-integral values (0.2, 0.7, 1.12, 1.9, 2.1) so the column is not cast to INTEGER; tightened from DECIMAL(38,9) to DECIMAL(6,2) covering 0–362° at 0.01° resolution.",
+      "required": false,
+      "source_column": "le_heading_degt",
+      "target_name": "le_heading_degt"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.884 (9,514 nulls of 10,760); all samples integral (1.0–57.0, max 4,250.0) supporting DECIMAL(38,9)→INTEGER; sparsely populated—only ~11.6% of runways carry a displaced threshold—so the column is retained nullable.",
+      "required": false,
+      "source_column": "le_displaced_threshold_ft",
+      "target_name": "le_displaced_threshold_ft"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.005 (53 nulls); distinct_count 177 designators (\"-\", \".\", \"01L\", \"04R\") with punctuation; kept as text.",
+      "required": false,
+      "source_column": "he_ident",
+      "target_name": "he_ident"
+    },
+    {
+      "action": "cast",
+      "logical_type": "number",
+      "null_handling": "retain_null",
+      "physical_type": "DECIMAL(10,6)",
+      "rationale": "null_rate 0.222 (2,391 nulls); samples span -62.193901 to 82.522797; tightened from DECIMAL(38,9) to DECIMAL(10,6) matching the LE coordinate precision.",
+      "required": false,
+      "source_column": "he_latitude_deg",
+      "target_name": "he_latitude_deg"
+    },
+    {
+      "action": "cast",
+      "logical_type": "number",
+      "null_handling": "retain_null",
+      "physical_type": "DECIMAL(10,6)",
+      "rationale": "null_rate 0.222 (2,391 nulls); samples span -179.873184 to 179.343002; tightened from DECIMAL(38,9) to DECIMAL(10,6) matching the LE coordinate precision.",
+      "required": false,
+      "source_column": "he_longitude_deg",
+      "target_name": "he_longitude_deg"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.276 (2,972 nulls); all samples integral (-1,210.0 to -69.0, max 13,314.0) justifying DECIMAL(38,9)→INTEGER; nullable for the 27.6% of rows without a published heading-end elevation.",
+      "required": false,
+      "source_column": "he_elevation_ft",
+      "target_name": "he_elevation_ft"
+    },
+    {
+      "action": "cast",
+      "logical_type": "number",
+      "null_handling": "retain_null",
+      "physical_type": "DECIMAL(6,2)",
+      "rationale": "null_rate 0.227 (2,444 nulls); samples include non-integral values (0.1–0.9) so not cast to INTEGER; tightened from DECIMAL(38,9) to DECIMAL(6,2) covering 0–362° at 0.01° resolution.",
+      "required": false,
+      "source_column": "he_heading_degt",
+      "target_name": "he_heading_degt"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.900 (9,683 nulls of 10,760); all samples integral (10.0–76.0, max 4,790.0) supporting DECIMAL(38,9)→INTEGER; sparsely populated—only ~10% of runways carry a heading-end displaced threshold—so the column is retained nullable.",
+      "required": false,
+      "source_column": "he_displaced_threshold_ft",
+      "target_name": "he_displaced_threshold_ft"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "is_airbyte_metadata true; UUID capture identifier (distinct_count 10,760) with no business meaning—excluded as a pipeline artifact.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "is_airbyte_metadata true; only two distinct values (2026-09-02T23:26:33 / 34) indicating a single-batch load; excluded as a pipeline artifact.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "is_airbyte_metadata true; single distinct value \"{}\" (distinct_count 1); excluded as a pipeline artifact.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionDedupe",
+      "rationale": "row_count 10,760 and duplicate_row_rate 0.0 indicate no exact-duplicate rows landed in bronze; no deduplication step is applied.",
+      "value": "none-no-duplicates"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "id has distinct_count 10,760 equal to row_count 10,760 and null_rate 0.0, making it the sole column that plausibly identifies one runway record; declared as the grain and contract primary key.",
+      "value": "runway-id"
+    },
+    {
+      "key": "decisionAirbyteMetadata",
+      "rationale": "Three columns (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_meta) carry is_airbyte_metadata true and are dropped; they are ingestion-tool fields with no business semantics.",
+      "value": "excluded-as-capture-artifacts"
+    },
+    {
+      "key": "decisionBooleanCasts",
+      "rationale": "lighted and closed each show distinct_values [0.0, 1.0] with null_rate 0.0; both cast from DECIMAL(38,9) to BOOLEAN so consumers filter with true/false rather than 0/1.",
+      "value": "decimal-zero-one-to-boolean"
+    },
+    {
+      "key": "decisionCoordinateTightening",
+      "rationale": "All four coordinate columns land as DECIMAL(38,9) (Airbyte generic); samples confirm at most six significant decimal places and a bounded range (±90° lat, ±180° lon), so DECIMAL(10,6) is the natural silver precision.",
+      "value": "decimal-38-9-to-10-6"
+    },
+    {
+      "key": "decisionIntegralCasts",
+      "rationale": "length_ft, width_ft, le_elevation_ft, he_elevation_ft, le_displaced_threshold_ft, and he_displaced_threshold_ft all show exclusively integral samples (e.g., 0.0, 2.0, -1246.0); each is cast from DECIMAL(38,9) to INTEGER.",
+      "value": "decimal-to-integer"
+    },
+    {
+      "key": "decisionSparseThresholds",
+      "rationale": "le_displaced_threshold_ft (null_rate 0.884) and he_displaced_threshold_ft (null_rate 0.900) are sparsely populated; rows are retained with nulls rather than imputed or dropped, and consumers must handle the ~90% nulls explicitly.",
+      "value": "retained-nullable"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "id"
+  ],
+  "limitations": "Three Airbyte capture columns were dropped. No exact-duplicate removal was needed (duplicate_row_rate 0.0 across 10,760 rows). The displaced-threshold columns retain high null rates (88.4% and 90.0%) with no imputation. Coordinate precision was tightened from DECIMAL(38,9) to DECIMAL(10,6); no sampled value exceeded six decimal places, but any future source value with greater precision would be rounded. Heading columns kept two decimal places rather than the source's nine, matching the observed data resolution.",
+  "purpose": "Silver runway geometry table derived from the OurAirports runways feed. Provides one cleaned row per runway with its identifier, airport linkage, physical dimensions, surface code, lighting and closure flags, and both-endpoint (LE/HE) coordinates, elevations, and headings for flight-path analysis and airport master-data joins.",
+  "target_table": "silver_ourairports_runways",
+  "usage": "Join on id for runway-level lookups or on airport_ref / airport_ident to roll up to the airport master. Filter closed = true to exclude unusable runways; the lighted flag is a true BOOLEAN. The two displaced-threshold columns are populated for only ~10-11% of rows—treat null as \"no displaced threshold published\" rather than an error. Coordinates are in decimal degrees at six places; heading is in degrees true at two places."
+}

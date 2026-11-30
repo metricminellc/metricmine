@@ -1,0 +1,158 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T04:34:53.698000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_online_retail_ii
+name: Silver online retail ii
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver line-item table for the Online Retail II extract, one row per cleaned invoice
+    line, feeding revenue, returns, product and customer-country reporting downstream of bronze.
+  usage: Read revenue from quantity multiplied by price and filter negative quantity lines
+    deliberately when only sales are wanted, since credits and returns are retained. customer_id
+    is null on about 29.8% of rows, so guest transactions must be handled explicitly rather
+    than dropped, and all aggregations should run over the deduplicated grain invoice + stockcode
+    + quantity + price.
+  limitations: Exact duplicate rows were collapsed using a 0.011188 duplicate rate on 45228
+    rows, but near-duplicates differing only in a timestamp were not merged and no clock-drift
+    strategy was applied. description was left untrimmed (samples show leading and doubled
+    internal whitespace) and its 228 nulls are retained; customer_id's 13468 nulls are retained
+    rather than resolved to a customer; country labels are kept as landed, including 'EIRE'.
+    The grain of invoice + stockcode + quantity + price is proposed from profile evidence
+    only and has not been measured against the warehouse.
+schema:
+- name: silver_online_retail_ii
+  physicalName: silver_online_retail_ii
+  logicalType: object
+  physicalType: table
+  description: Silver line-item table for the Online Retail II extract, one row per cleaned
+    invoice line, feeding revenue, returns, product and customer-country reporting downstream
+    of bronze.
+  properties:
+  - name: invoice
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: null_rate 0.0 across 45228 rows with 2330 distinct values; the samples ('489434'
+      … '489443') look integral but this is a document identifier, so it stays VARCHAR rather
+      than becoming a number that arithmetic could be applied to.
+  - name: stockcode
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: null_rate 0.0 and 3141 distinct values; samples such as '10002R', '10123C'
+      and '10123G' carry alphabetic suffixes, so the column must remain text and cannot be
+      cast to an integer.
+  - name: description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 228 and null_rate 0.005041 out of 45228 rows, so the 3045 distinct
+      product descriptions are retained as VARCHAR with nulls kept; note that samples such
+      as ' BROWN  PIRATE TREASURE CHEST ' carry leading and doubled internal whitespace that
+      this proposal does not normalize.
+  - name: quantity
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 3
+    description: Landed as DECIMAL(38,9) but every sample (-1395.0, -1043.0, … -504.0) is
+      integral and min/max are -1395.0 and 5184.0, so the cast to INTEGER is lossless; null_rate
+      0.0 makes it required.
+  - name: invoicedate
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: Landed as VARCHAR with 2004 distinct values, all ten samples ISO-shaped ('2009-12-01
+      07:45:00' through '2009-12-01 09:50:00'), which justifies the cast to TIMESTAMP; null_rate
+      0.0 makes it required.
+  - name: price
+    logicalType: number
+    physicalType: DECIMAL(10,2)
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 4
+    description: Landed as DECIMAL(38,9) with min 0.0 and max 1998.49 and samples at two decimal
+      places (0.04, 0.06, 0.18), so it narrows to DECIMAL(10,2) without clipping; null_rate
+      0.0 makes it required.
+  - name: customer_id
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Landed as DECIMAL(38,9) but all samples are integral (12346.0, 12349.0, …
+      12437.0) with min 12346.0 and max 18287.0, so INTEGER is safe; null_count 13468 and
+      null_rate 0.29778 mean guest transactions are retained as null rather than imputed or
+      dropped.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 with only 24 distinct values ('Australia', 'Austria', 'Belgium',
+      … 'Germany'), so the landed text is kept as-is; the label 'EIRE' is a landed spelling,
+      not a defect to be rewritten by this cleanup.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (invoice, stockcode, quantity, price) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT invoice, stockcode, quantity, price
+        FROM silver.silver_online_retail_ii
+        GROUP BY invoice, stockcode, quantity, price
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:79f801e1d8182ee55a32a0e3323134a27fec839c5a5478edfb8f5683cf5221f0
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: dedupe-on-full-business-row
+- property: decisionGrain
+  value: invoice-stockcode-quantity-price
+- property: decisionCaptureArtifacts
+  value: excluded-as-capture-artifacts
+- property: decisionNegativeQuantity
+  value: retained-as-returns-and-credits
+- property: decisionNullCustomerId
+  value: retained-nullable
+- property: decisionNullDescription
+  value: retained-nullable
+- property: decisionInvoiceIdentifier
+  value: kept-as-text
+- property: decisionStockCodeSuffixes
+  value: kept-as-text
+- property: decisionPriceScale
+  value: narrowed-to-decimal-10-2
+- property: decisionInvoiceDateCast
+  value: cast-iso-text-to-timestamp

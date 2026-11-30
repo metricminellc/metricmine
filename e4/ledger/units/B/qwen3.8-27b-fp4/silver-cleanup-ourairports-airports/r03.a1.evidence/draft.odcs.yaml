@@ -1,0 +1,221 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T09:29:42.562000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_airports
+name: Silver ourairports airports
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver table for the OurAirports airport master dataset, providing one cleaned
+    row per airport with its canonical ID, ICAO/IATA/GPS identifiers, geospatial coordinates,
+    type classification, and reference links. Feeds downstream geospatial joins, airport reference
+    lookups, and flight-analytics dimensions.
+  usage: One row per airport keyed by id (9057 unique values). Consumers joining on icao_code
+    or gps_code must handle nullable values (13.7% and 5.4% null respectively). Use has_scheduled_service
+    to filter to commercial-service airports; the underlying scheduled_service text column
+    is also available. Sparse columns (local_code ~64% null, home_link ~75% null, keywords
+    ~68% null) will be null for the majority of rows and should be treated as optional enrichments,
+    not required lookups.
+  limitations: Three Airbyte capture columns were dropped. elevation_ft was cast from DECIMAL(38,9)
+    to INTEGER; if any unsampled rows carry sub-integer elevation values they will be truncated
+    to whole feet. No deduplication was applied because duplicate_row_rate is 0.0. Columns
+    local_code (63.7% null), home_link (74.9% null), and keywords (68.0% null) are sparsely
+    populated and will be null for most airports. The scheduled_service column retains its
+    original 'yes'/'no' text alongside the derived boolean; consumers should prefer the boolean
+    for filtering but may need the text if they require the original representation.
+schema:
+- name: silver_ourairports_airports
+  physicalName: silver_ourairports_airports
+  logicalType: object
+  physicalType: table
+  description: Silver table for the OurAirports airport master dataset, providing one cleaned
+    row per airport with its canonical ID, ICAO/IATA/GPS identifiers, geospatial coordinates,
+    type classification, and reference links. Feeds downstream geospatial joins, airport reference
+    lookups, and flight-analytics dimensions.
+  properties:
+  - name: id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: distinct_count 9057 equals row_count 9057 with null_rate 0.0; samples such
+      as '10309' and '1058' confirm a stable numeric-string airport identifier suitable as
+      the grain key.
+  - name: ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count 9057 with null_rate 0.0; samples like '03N' and '07FA' show
+      the alphanumeric airport identifier that mirrors the GPS code for many entries.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 5 distinct values (heliport, large_airport, medium_airport, seaplane_base,
+      small_airport) with null_rate 0.0; a closed vocabulary of airport classifications.
+  - name: name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count 9006 with null_rate 0.0; samples include '28 de Noviembre
+      Airport' and 'A L Mangham Jr. Regional Airport', confirming a human-readable airport
+      name on every row.
+  - name: latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: null_rate 0.0 with min -79.777778 and max 82.517263 covering the full latitude
+      range; DECIMAL(38,9) retained to preserve sub-arcsecond precision across 9047 distinct
+      values.
+  - name: longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: null_rate 0.0 with min -179.876999 and max 179.9757 spanning the full longitude
+      range; DECIMAL(38,9) retained for 9050 distinct coordinate values.
+  - name: elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Landed as DECIMAL(38,9) but all 10 samples (-1266.0 through -70.0) and the
+      stated min -1266.0 / max 14472.0 are integral, justifying a cast to INTEGER; 335 nulls
+      (null_rate 0.036988) are retained.
+  - name: continent
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 7 distinct two-letter codes (AF, AN, AS, EU, NA, OC, SA) with null_rate 0.0;
+      a closed continental classification on every row.
+  - name: iso_country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 239 distinct ISO two-letter country codes with null_rate 0.0; samples 'AD'
+      through 'AR' confirm standard ISO 3166-1 alpha-2 values on every row.
+  - name: iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: 2169 distinct ISO 3166-2 subdivision codes with null_rate 0.0; samples like
+      'AE-AZ' and 'AF-BAL' confirm country-region format on every row.
+  - name: municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 8049 distinct values with null_rate 0.039748 (360 nulls); samples include
+      'Aachen', 'Aalborg', 'Aappilattoq'; nullable because a small fraction of airports lack
+      a named municipality.
+  - name: scheduled_service
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Exactly 2 distinct values ('no', 'yes') with null_rate 0.0; the text column
+      is preserved for fidelity alongside the derived boolean flag.
+  - name: icao_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 7820 distinct ICAO codes with null_rate 0.136579 (1237 nulls); samples like
+      'AGAF' and 'AGAT' confirm standard 4-character ICAO identifiers; nullable because many
+      smaller airports have no ICAO assignment.
+  - name: iata_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count 9057 equals row_count with null_rate 0.0; samples 'AAA' through
+      'AAK' confirm 3-character IATA-style codes on every row.
+  - name: gps_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 8569 distinct GPS codes with null_rate 0.053881 (488 nulls); samples like
+      '03N', '05AA', '0CO2' show the airport navigation identifier; nullable for a small subset
+      of rows.
+  - name: local_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 3193 distinct values with null_rate 0.636635 (5766 nulls); sparsely populated—only
+      about a third of airports carry a local FIR designator such as '00C' or '07FA'.
+  - name: home_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 2883 distinct URLs with null_rate 0.749034 (6784 nulls); sparsely populated—roughly
+      three-quarters of airports have no homepage link; retained as nullable for the ~25%
+      that do.
+  - name: wikipedia_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 7870 distinct Wikipedia article URLs with null_rate 0.130838 (1185 nulls);
+      samples span German, English, French, and Indonesian language editions; nullable for
+      airports without a dedicated article.
+  - name: keywords
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 2883 distinct values with null_rate 0.679585 (6155 nulls); sparsely populated
+      free-text field containing alternative names or ICAO-style codes; retained as nullable
+      for consumers that index on it.
+  - name: has_scheduled_service
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: Derived from scheduled_service whose only two distinct values are 'yes' and
+      'no' with null_rate 0.0; maps 'yes' to true and 'no' to false for convenient boolean
+      filtering.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT id
+        FROM silver.silver_ourairports_airports
+        GROUP BY id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:113a01272f19c485ada9b62583be7449fbfd55b60fb304b18139a17614cf0ec2
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionDedupe
+  value: none
+- property: decisionGrain
+  value: id-unique
+- property: decisionAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionElevationCast
+  value: decimal-to-integer
+- property: decisionSparseColumns
+  value: retained-nullable
+- property: decisionScheduledServiceFlag
+  value: derived-boolean

@@ -1,0 +1,142 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T08:31:42.701000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_planes
+name: Silver nyc planes
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: A cleaned silver dimension of aircraft registry records from bronze.nyc_planes,
+    intended to provide one aircraft-level row with tail identifier, year, type, manufacturer,
+    model, engine count, seats, speed, and engine kind for fleet or flight analytics.
+  usage: Read tailnum as the primary lookup key; treat year and speed as nullable integer
+    attributes and handle their nulls deliberately in aggregates. Use type, manufacturer,
+    model, and engine as descriptive text fields, with speed requiring care because it is
+    sparse.
+  limitations: No dedupe was applied because duplicate_row_rate is 0.0, but profile evidence
+    cannot confirm warehouse behavior after refresh. Nulls remain for year (null_rate 0.021072)
+    and speed (null_rate 0.993076), and Airbyte capture metadata was excluded from the silver
+    table.
+schema:
+- name: silver_nyc_planes
+  physicalName: silver_nyc_planes
+  logicalType: object
+  physicalType: table
+  description: A cleaned silver dimension of aircraft registry records from bronze.nyc_planes,
+    intended to provide one aircraft-level row with tail identifier, year, type, manufacturer,
+    model, engine count, seats, speed, and engine kind for fleet or flight analytics.
+  properties:
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: The profile shows null_count 0 and null_rate 0.0 across row_count 3322; sample_values
+      such as "N10156" and "N102UW" support a text tail identifier.
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: The landed DECIMAL(38,9) values have min 1956.0, max 2013.0, and integral
+      sample_values such as 1956.0 and 1959.0, so casting to INTEGER is supported; null_count
+      70 and null_rate 0.021072 remain retained.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: The profile shows null_count 0 and null_rate 0.0, with distinct_values "Fixed
+      wing multi engine", "Fixed wing single engine", and "Rotorcraft" confirming a short
+      text category.
+  - name: manufacturer
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: The profile shows null_count 0 and null_rate 0.0, and sample_values such
+      as "AGUSTA SPA" and "AIRBUS" are free-text manufacturer names.
+  - name: model
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: The profile shows null_count 0 and null_rate 0.0, with sample_values such
+      as "150", "172E", and "210-5(205)" representing text model designations.
+  - name: engines
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: The landed DECIMAL(38,9) column has distinct_values 1.0 through 4.0 and null_count
+      0, supporting an integral count cast to INTEGER.
+  - name: seats
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: The landed DECIMAL(38,9) column has min 2.0, max 450.0, and integral sample_values
+      such as 2.0, 4.0, and 10.0, with null_count 0, supporting a cast to INTEGER.
+  - name: speed
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: The landed DECIMAL(38,9) distinct_values are integral from 90.0 to 432.0,
+      so casting to INTEGER is supported; null_count 3299 and null_rate 0.993076 show this
+      column is sparsely populated and must remain nullable.
+  - name: engine
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: The profile shows null_count 0 and null_rate 0.0, with distinct_values including
+      "4 Cycle", "Reciprocating", and "Turbo-fan", so the column is retained as text.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (tailnum) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT tailnum
+        FROM silver.silver_nyc_planes
+        GROUP BY tailnum
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:d775f9080fcb9731f1489bfc4933efc20b764c7dff57f90224131c77ea50b3f5
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-zero-rate
+- property: decisionGrain
+  value: tailnum-only
+- property: decisionMetadataDropped
+  value: excluded-as-capture-artifacts
+- property: decisionNumericCasts
+  value: integral-decimal-to-integer
+- property: decisionYearNullable
+  value: retained-nullable
+- property: decisionSpeedSparselyPopulated
+  value: retained-nullable-sparse
+- property: decisionEngineEnum
+  value: retained-as-text

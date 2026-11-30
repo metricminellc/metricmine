@@ -1,0 +1,157 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T08:26:34.282000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_planes
+name: Silver planes
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'silver_planes is the cleaned aircraft registry dimension: one row per airframe
+    (tailnum) carrying manufacturer, model, aircraft type, engine type, engine count, seat
+    count, build year and, where reported, cruise speed. It feeds flight-level enrichment
+    joins that attach airframe attributes to scheduled flights.'
+  usage: Join on tailnum, the declared grain, which is unique and never null. year, engines,
+    seats and speed are integers in silver. speed is populated for only a handful of airframes,
+    so treat a null as 'not reported' rather than zero and filter explicitly to non-null speed
+    when a speed-coverage analysis is intended; year is null for a small share of airframes
+    and should be handled the same way. The three _airbyte_* capture columns are not present
+    here.
+  limitations: Cleanup did not impute year (70 nulls, null_rate 0.021072) or speed (3299 nulls,
+    null_rate 0.993076), and did not drop any row for a null value. speed-based analysis rests
+    on a tiny and probably non-random subset of the 3322 airframes. Manufacturer (35 distinct)
+    and model (127 distinct) free text was not standardized or cross-validated against the
+    reference type/engine vocabularies, and the 450-seat maximum in seats was retained without
+    verification. Deduplication was declared unnecessary because dataset.duplicate_row_rate
+    is 0.0; if upstream reloads ever introduce duplicates, this decision must be revisited.
+schema:
+- name: silver_planes
+  physicalName: silver_planes
+  logicalType: object
+  physicalType: table
+  description: 'silver_planes is the cleaned aircraft registry dimension: one row per airframe
+    (tailnum) carrying manufacturer, model, aircraft type, engine type, engine count, seat
+    count, build year and, where reported, cruise speed. It feeds flight-level enrichment
+    joins that attach airframe attributes to scheduled flights.'
+  properties:
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: VARCHAR with null_rate 0.0 and 3322 distinct values across 3322 rows, so
+      it identifies one airframe per row; the samples (N10156, N102UW, N10575) show the 'N'-prefixed
+      US registration format and carry no truncation marker.
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Landed as DECIMAL(38,9) but min 1956, max 2013 and every sample is integral
+      (1956.0 through 1975.0), so the cast to INTEGER is lossless; the 70 nulls (null_rate
+      0.021072) are retained because build year is genuinely unknown for those airframes.
+  - name: aircraft_type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Only three distinct values ('Fixed wing multi engine', 'Fixed wing single
+      engine', 'Rotorcraft') with null_rate 0.0; renamed to aircraft_type because 'type' is
+      ambiguous and a reserved word in several SQL dialects.
+  - name: manufacturer
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: VARCHAR with 35 distinct values and null_rate 0.0; the samples ('AGUSTA SPA',
+      'AIRBUS', 'BOEING') are already consistent upper-case names, so the column stays text
+      unchanged.
+  - name: model
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: VARCHAR with 127 distinct values and null_rate 0.0; the samples ('150', '172E',
+      '206B', '210-5(205)') mix letters, digits, hyphens and parentheses, so no cast is defensible
+      and the column stays text.
+  - name: engines
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: DECIMAL(38,9) holding only four distinct values (1.0, 2.0, 3.0, 4.0) within
+      min 1 and max 4 and null_rate 0.0, so every sample is integral and the cast to INTEGER
+      is lossless.
+  - name: seats
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: DECIMAL(38,9) with min 2, max 450, null_rate 0.0 and integral samples (2.0
+      through 12.0), so the cast to INTEGER is safe; the 450-seat maximum is a wide-body configuration
+      and is kept rather than clipped.
+  - name: speed
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 'Sparsely populated: 3299 of 3322 rows are null (null_rate 0.993076) and
+      the 13 distinct values between min 90 and max 432 include only integral samples (90.0,
+      95.0, 432.0), so the column casts to INTEGER while the nulls are retained, never imputed.'
+  - name: engine
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: VARCHAR with 6 distinct values ('4 Cycle', 'Reciprocating', 'Turbo-fan',
+      'Turbo-jet', 'Turbo-prop', 'Turbo-shaft') and null_rate 0.0, so it is kept as a controlled
+      text value.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (tailnum) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT tailnum
+        FROM silver.silver_planes
+        GROUP BY tailnum
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:d775f9080fcb9731f1489bfc4933efc20b764c7dff57f90224131c77ea50b3f5
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionGrain
+  value: tailnum-identifies-airframe
+- property: decisionExactDuplicates
+  value: none-zero-duplicate-rate
+- property: decisionCaptureColumnsDropped
+  value: excluded-as-capture-artifacts
+- property: decisionIntegralDecimalCasts
+  value: decimal-to-integer-when-integral
+- property: decisionAircraftTypeRename
+  value: renamed-type-to-aircraft-type
+- property: decisionYearNullsRetained
+  value: retained-nullable
+- property: decisionSparseSpeedRetained
+  value: retained-sparse-not-imputed
+- property: decisionSeatsOutlierKept
+  value: outlier-retained-unclipped

@@ -1,0 +1,179 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T07:13:59.541000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_weather
+name: Silver nyc weather
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: silver_nyc_weather is a cleaned hourly airport-weather observation table derived
+    from bronze.nyc_weather, intended to feed weather-aware analyses, joins to operational
+    or demand tables, and time-series aggregates.
+  usage: Read the table at the origin and time_hour grain, filter by airport station and timestamp,
+    and treat wind_gust, wind_dir, wind_speed, and pressure as nullable measurements that
+    may require explicit handling before aggregation.
+  limitations: This cleanup excludes only Airbyte metadata columns and does not impute sparse
+    or nullable weather inputs, including wind_gust null_rate 0.745505 and pressure null_rate
+    0.114953; profiled duplicate_row_rate 0.0 means no exact duplicate rows were removed.
+schema:
+- name: silver_nyc_weather
+  physicalName: silver_nyc_weather
+  logicalType: object
+  physicalType: table
+  description: silver_nyc_weather is a cleaned hourly airport-weather observation table derived
+    from bronze.nyc_weather, intended to feed weather-aware analyses, joins to operational
+    or demand tables, and time-series aggregates.
+  properties:
+  - name: origin
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Bronze origin has null_rate 0.0 and distinct_count 3 with values EWR, JFK,
+      and LGA, so it is a complete airport identifier.
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Bronze year has null_rate 0.0, min 2013.0, max 2013.0, and distinct_count
+      1 with value 2013.0; integral evidence supports casting DECIMAL(38,9) to INTEGER.
+  - name: month
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Bronze month has null_rate 0.0 and distinct_count 6 with values 1.0 through
+      6.0; integral evidence supports casting DECIMAL(38,9) to INTEGER.
+  - name: day
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Bronze day has null_rate 0.0, min 1.0, max 31.0, and sample values 1.0 through
+      10.0 that are integral; evidence supports casting DECIMAL(38,9) to INTEGER.
+  - name: hour
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Bronze hour has null_rate 0.0, min 0.0, max 23.0, and sample values 0.0 through
+      9.0 that are integral; evidence supports casting DECIMAL(38,9) to INTEGER.
+  - name: temp
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: Bronze temp has null_rate 0.0, distinct_count 130, min 10.94, max 93.92,
+      and fractional samples such as 10.94, so it is retained as numeric.
+  - name: dewp
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: Bronze dewp has null_rate 0.0, distinct_count 119, min -9.94, max 73.94,
+      and fractional samples such as -9.94, so it is retained as numeric.
+  - name: humid
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: Bronze humid has null_rate 0.0, distinct_count 2178, min 12.74, max 100.0,
+      and fractional samples such as 12.74, so it is retained as numeric.
+  - name: wind_dir
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: Bronze wind_dir has null_count 219 and null_rate 0.016828; samples 0.0 through
+      90.0 and min/max 0.0 and 360.0 are integral, supporting a DECIMAL to INTEGER cast while
+      retaining nulls.
+  - name: wind_speed
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: Bronze wind_speed has null_count 2 and null_rate 0.000154; fractional samples
+      such as 3.45234 and max 1048.36058 require keeping it numeric with nulls retained.
+  - name: wind_gust
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: Bronze wind_gust is sparsely populated with null_count 9702 and null_rate
+      0.745505; fractional samples such as 16.11092 justify retaining it as nullable numeric.
+  - name: precip
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: Bronze precip has null_rate 0.0, distinct_count 50, min 0.0, max 1.06, and
+      decimal samples such as 0.01, so it is retained as complete numeric.
+  - name: pressure
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: Bronze pressure has null_count 1496 and null_rate 0.114953; decimal samples
+      and min/max 983.8 and 1038.4 support keeping it numeric while retaining nulls.
+  - name: visib
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: Bronze visib has null_rate 0.0, distinct_count 20, min 0.0, max 10.0, and
+      listed distinct values include fractional values such as 0.06, so it is retained as
+      numeric.
+  - name: time_hour
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: Bronze time_hour has null_rate 0.0 and distinct_count 4341 with ISO-shaped
+      samples such as 2013-01-01T06:00:00Z, supporting a strict VARCHAR to TIMESTAMP cast.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (origin, time_hour) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT origin, time_hour
+        FROM silver.silver_nyc_weather
+        GROUP BY origin, time_hour
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:1dee708bb140addbdb172a3727f79d85a2d7a611bd9c191d56d3e433a8c5777b
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none
+- property: decisionGrain
+  value: origin-time-hour
+- property: decisionDropAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionSparseWindGust
+  value: retained-nullable
+- property: decisionNullableNumericInputs
+  value: retained-nullable
+- property: decisionStrictTimeHourCast
+  value: varchar-to-timestamp
+- property: decisionIntegralDecimalCasts
+  value: cast-to-integer-where-supported
+- property: decisionFlaggedRecordKinds
+  value: none

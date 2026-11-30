@@ -1,0 +1,101 @@
+{
+  "aggregations": [],
+  "category_description": "Each row represents one invoice line for a stock code on an invoice, including cancellations and returns indicated by negative quantity samples, timestamped by invoiced_at.",
+  "category_name": "invoice_lines",
+  "degenerate_identifiers": [
+    {
+      "name": "invoice_line_identity",
+      "of": [
+        "invoice_id",
+        "stock_code",
+        "quantity",
+        "unit_price",
+        "is_cancellation"
+      ],
+      "source": "derived"
+    }
+  ],
+  "entity_group": "invoice_lines",
+  "fields": [
+    {
+      "description": "Invoice identifier sampled as 489434, 489435, and 489436, grouping line events by invoice.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "invoice_id",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Cancellation flag with only false and true distinct values, used to distinguish cancellation lines from ordinary lines.",
+      "logical_type": "boolean",
+      "mapping_role": "dimension",
+      "name": "is_cancellation",
+      "physical_type": "BOOLEAN",
+      "required": true
+    },
+    {
+      "description": "Stock code identifier sampled as 10002, 10002R, and 10080, identifying the product line on an invoice.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "stock_code",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Product name sampled as \"*USB Office Glitter Lamp\" and \"11 PC CERAMIC TEA SET POLKADOT\", with 228 null rows making it nullable where descriptions are missing.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "product_description",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Quantity sampled at negative values such as -1395 and -1043 and ranging to 5184, so it is added or compared across invoice lines.",
+      "logical_type": "integer",
+      "mapping_role": "measure",
+      "name": "quantity",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Event timestamp sampled from 2009-12-01T07:45:00 to 2009-12-23T16:58:00, providing the minute-grained time for each invoice line.",
+      "logical_type": "date",
+      "mapping_role": "time",
+      "name": "invoiced_at",
+      "physical_type": "TIMESTAMP",
+      "required": true
+    },
+    {
+      "description": "Unit price sampled as 0.0, 0.04, and 0.06 and ranging to 1998.49, so it is a monetary measure compared across invoice lines.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "unit_price",
+      "physical_type": "DECIMAL(10,2)",
+      "required": true
+    },
+    {
+      "description": "Customer identifier sampled as 12346, 12349, and 12358, but nullable with 13446 null rows at null_rate 0.300664, likely for anonymous sales.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "customer_id",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Country label sampled as Australia, Austria, and Belgium, providing a geographic dimension for invoice lines.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "country",
+      "physical_type": "VARCHAR",
+      "required": true
+    }
+  ],
+  "grain_rationale": "The source has 44721 rows with duplicate_row_rate 0.0, so each row is a distinct invoice line event rather than an aggregate; the derived identity over invoice_id, stock_code, quantity, unit_price, and is_cancellation distinguishes line events, including negative quantity rows shown by samples such as -1395 and -1043, so aggregations are empty.",
+  "grain_type": "transaction",
+  "limitations": "The mapping does not define physical models, filters, quality rules, ownership, or service levels, and it leaves cancellation exclusion and customer_id null handling to downstream consumers.",
+  "purpose": "This mapping declares the gold invoice_lines fact category, its time column, transaction grain, field roles, and degenerate line identity for consumption by the deterministic modeling engine.",
+  "source_table": "silver.silver_invoice_lines",
+  "time_column": "invoiced_at",
+  "time_grain": "minute",
+  "usage": "The proposal is rendered into an ODCS mapping contract draft, validated against the frozen mapping-contract schema, linted, and reviewed by a human before the modeling engine consumes it."
+}

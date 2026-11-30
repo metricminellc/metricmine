@@ -1,0 +1,128 @@
+# Draft proposed by gold-mapping-proposer v0.1.0 at 2026-11-29T14:20:36.073000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: gold_invoice_lines_mapping
+name: Gold mapping, invoice_lines category
+version: 1.2.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: This mapping declares the invoice_lines fact category for the gold unified event
+    star, including its source table, time column, transaction grain, field roles, and derived
+    line identity so the deterministic modeling engine can render and gate the mapping contract.
+  usage: The proposal is rendered into an ODCS gold_invoice_lines_mapping contract, validated
+    by the frozen mapping-contract schema and datacontract lint, then reviewed and edited
+    by a human before the modeling engine consumes it as an input.
+  limitations: This mapping does not exclude is_cancellation true rows, derive line_amount
+    from quantity and unit_price, or create a physical model; it relies only on profiled columns
+    and evidence such as row_count 44721, duplicate_row_rate 0.0, and null_rate values, and
+    nullable customer_id or product_description remain represented as-is.
+schema:
+- name: invoice_lines
+  logicalType: object
+  physicalType: mapping
+  description: One row represents a single product line on an invoice, captured at invoiced_at
+    and described by stock_code and product_description with quantity and unit_price; negative
+    quantity samples and the is_cancellation flag indicate cancellation or return lines are
+    included rather than excluded.
+  entityGroup: invoice_lines
+  sourceTable: silver.silver_invoice_lines
+  timeColumn: invoiced_at
+  timeGrain: minute
+  grain:
+    type: transaction
+    degenerateIdentifiers:
+    - source: derived
+      name: line_identity
+      derivation: canonical-key-v2
+      of:
+      - invoice_id
+      - stock_code
+  properties:
+  - name: invoice_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Sample values such as 489434 and 489435 show a VARCHAR invoice identifier
+      with null_rate 0.0, and its distinct_count 2330 below row_count 44721 supports invoice-level
+      grouping rather than line uniqueness.
+  - name: is_cancellation
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    mappingRole: dimension
+    description: Distinct values false and true mark cancellation events, and null_rate 0.0
+      makes it a required BOOLEAN dimension.
+  - name: stock_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Sample codes like 10002 and 10002R are product identifiers stored as VARCHAR
+      with null_rate 0.0, so it is a required dimension and part of the proposed line identity.
+  - name: product_description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Values such as *USB Office Glitter Lamp describe stock items, and its null_rate
+      0.005098 means it is optional.
+  - name: quantity
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: measure
+    description: Samples range from -1395 to 5184 as an INTEGER count added across rows, with
+      null_rate 0.0, so it is a required measure.
+  - name: invoiced_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: time
+    description: Timestamp samples such as 2009-12-01T07:45:00 resolve minutes and have null_rate
+      0.0, so they timestamp each required date field.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(10,2)
+    required: true
+    mappingRole: measure
+    description: Samples range from 0.0 to 1998.49 as DECIMAL(10,2) amounts compared across
+      rows, with null_rate 0.0, so it is a required measure.
+  - name: customer_id
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Sample values 12346, 12349, and 12358 are integer identifiers, but null_rate
+      0.300664 indicates many line rows lack a customer and it is an optional dimension.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Sample values such as Australia, Austria, and Belgium are VARCHAR country
+      labels with null_rate 0.0, so it is a required dimension.
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: gold
+customProperties:
+- property: proposedBy
+  value: gold-mapping-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:e65bee8117b65958b8c4741b43509ece19a581dd1d6bad9a7e1da9b67b0b5fcd
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: propose

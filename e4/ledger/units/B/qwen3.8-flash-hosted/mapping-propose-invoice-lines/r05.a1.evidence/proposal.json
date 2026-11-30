@@ -1,0 +1,98 @@
+{
+  "aggregations": [],
+  "category_description": "One row represents a single product line on an invoice, captured at invoiced_at and described by stock_code and product_description with quantity and unit_price; negative quantity samples and the is_cancellation flag indicate cancellation or return lines are included rather than excluded.",
+  "category_name": "invoice_lines",
+  "degenerate_identifiers": [
+    {
+      "name": "line_identity",
+      "of": [
+        "invoice_id",
+        "stock_code"
+      ],
+      "source": "derived"
+    }
+  ],
+  "entity_group": "invoice_lines",
+  "fields": [
+    {
+      "description": "Sample values such as 489434 and 489435 show a VARCHAR invoice identifier with null_rate 0.0, and its distinct_count 2330 below row_count 44721 supports invoice-level grouping rather than line uniqueness.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "invoice_id",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Distinct values false and true mark cancellation events, and null_rate 0.0 makes it a required BOOLEAN dimension.",
+      "logical_type": "boolean",
+      "mapping_role": "dimension",
+      "name": "is_cancellation",
+      "physical_type": "BOOLEAN",
+      "required": true
+    },
+    {
+      "description": "Sample codes like 10002 and 10002R are product identifiers stored as VARCHAR with null_rate 0.0, so it is a required dimension and part of the proposed line identity.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "stock_code",
+      "physical_type": "VARCHAR",
+      "required": true
+    },
+    {
+      "description": "Values such as *USB Office Glitter Lamp describe stock items, and its null_rate 0.005098 means it is optional.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "product_description",
+      "physical_type": "VARCHAR",
+      "required": false
+    },
+    {
+      "description": "Samples range from -1395 to 5184 as an INTEGER count added across rows, with null_rate 0.0, so it is a required measure.",
+      "logical_type": "integer",
+      "mapping_role": "measure",
+      "name": "quantity",
+      "physical_type": "INTEGER",
+      "required": true
+    },
+    {
+      "description": "Timestamp samples such as 2009-12-01T07:45:00 resolve minutes and have null_rate 0.0, so they timestamp each required date field.",
+      "logical_type": "date",
+      "mapping_role": "time",
+      "name": "invoiced_at",
+      "physical_type": "TIMESTAMP",
+      "required": true
+    },
+    {
+      "description": "Samples range from 0.0 to 1998.49 as DECIMAL(10,2) amounts compared across rows, with null_rate 0.0, so it is a required measure.",
+      "logical_type": "number",
+      "mapping_role": "measure",
+      "name": "unit_price",
+      "physical_type": "DECIMAL(10,2)",
+      "required": true
+    },
+    {
+      "description": "Sample values 12346, 12349, and 12358 are integer identifiers, but null_rate 0.300664 indicates many line rows lack a customer and it is an optional dimension.",
+      "logical_type": "integer",
+      "mapping_role": "dimension",
+      "name": "customer_id",
+      "physical_type": "INTEGER",
+      "required": false
+    },
+    {
+      "description": "Sample values such as Australia, Austria, and Belgium are VARCHAR country labels with null_rate 0.0, so it is a required dimension.",
+      "logical_type": "string",
+      "mapping_role": "dimension",
+      "name": "country",
+      "physical_type": "VARCHAR",
+      "required": true
+    }
+  ],
+  "grain_rationale": "The profiled table has 44721 rows and a 0.0 duplicate_row_rate, so no exact duplicate line rows are present; invoice_id has 2330 distinct values and stock_code has 3141 distinct values versus the row_count, indicating many rows share an invoice but differ by product, so each source row is proposed as a transaction event for an invoice line identified by the derived tuple of invoice_id and stock_code.",
+  "grain_type": "transaction",
+  "limitations": "This mapping does not exclude is_cancellation true rows, derive line_amount from quantity and unit_price, or create a physical model; it relies only on profiled columns and evidence such as row_count 44721, duplicate_row_rate 0.0, and null_rate values, and nullable customer_id or product_description remain represented as-is.",
+  "purpose": "This mapping declares the invoice_lines fact category for the gold unified event star, including its source table, time column, transaction grain, field roles, and derived line identity so the deterministic modeling engine can render and gate the mapping contract.",
+  "source_table": "silver.silver_invoice_lines",
+  "time_column": "invoiced_at",
+  "time_grain": "minute",
+  "usage": "The proposal is rendered into an ODCS gold_invoice_lines_mapping contract, validated by the frozen mapping-contract schema and datacontract lint, then reviewed and edited by a human before the modeling engine consumes it as an input."
+}

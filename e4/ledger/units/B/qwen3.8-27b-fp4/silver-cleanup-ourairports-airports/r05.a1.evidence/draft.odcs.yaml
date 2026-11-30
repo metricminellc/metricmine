@@ -1,0 +1,203 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T14:16:37.539000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_airports
+name: Silver ourairports airports
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Cleaned airport master data from the OurAirports source, providing one row per
+    worldwide airport or heliport with its identity codes, geographic coordinates, elevation,
+    administrative location, and available web references. Feeds geospatial analytics, flight-routing
+    models, and any consumer that needs a normalized airport lookup.
+  usage: Read one row per airport keyed by id. For joins, prefer iata_code or icao_code when
+    matching against flight-level data, but note that icao_code is null for 13.7% of rows
+    and iata_code, while unique, may carry codes that differ from ident. Filter out rows where
+    icao_code or gps_code is NULL before geo-enrichment. Sparse columns (local_code, home_link,
+    keywords) will be null for the majority of rows; guard with IS NOT NULL checks.
+  limitations: Three Airbyte capture columns were dropped as pipeline artifacts. elevation_ft
+    was cast to INTEGER, losing sub-integer precision that the source DECIMAL(38,9) could
+    hold (3.7% of rows are null and retained). Four columns are sparsely populated (local_code
+    63.7% null, keywords 68.0% null, home_link 74.9% null, icao_code 13.7% null) and are retained
+    as nullable; consumers must handle the absence. No deduplication was applied because duplicate_row_rate
+    is 0.0. latitude_deg and longitude_deg retain the source DECIMAL(38,9) precision; no narrowing
+    was attempted because the 9047 and 9050 distinct values exceed the 10 samples inspected.
+schema:
+- name: silver_ourairports_airports
+  physicalName: silver_ourairports_airports
+  logicalType: object
+  physicalType: table
+  description: Cleaned airport master data from the OurAirports source, providing one row
+    per worldwide airport or heliport with its identity codes, geographic coordinates, elevation,
+    administrative location, and available web references. Feeds geospatial analytics, flight-routing
+    models, and any consumer that needs a normalized airport lookup.
+  properties:
+  - name: id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Unique identifier with 9057 distinct values across 9057 rows (null_rate 0.0);
+      samples are numeric strings (e.g. '10309', '111') retained as VARCHAR for safe joins.
+  - name: ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Airport identifier with 9057 distinct values (null_rate 0.0); samples like
+      '03N', '07FA' are alphanumeric ICAO-style codes kept as VARCHAR.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Airport classification with 5 distinct values (heliport, large_airport, medium_airport,
+      seaplane_base, small_airport), null_rate 0.0.
+  - name: name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Airport name with 9006 distinct values (null_rate 0.0); free-text names up
+      to the 120-character profiler cap.
+  - name: latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: Decimal-degree latitude, DECIMAL(38,9) with 9047 distinct values (null_rate
+      0.0), range [-79.78, 82.52]; retained at source precision to avoid loss beyond observed
+      6-decimal samples.
+  - name: longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: Decimal-degree longitude, DECIMAL(38,9) with 9050 distinct values (null_rate
+      0.0), range [-179.88, 179.98]; retained at source precision.
+  - name: elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: All 10 samples are integral values (e.g. -1266.0, -210.0, -70.0) with 2863
+      distinct values; cast from DECIMAL(38,9) to INTEGER. Null rate 3.7% (335 nulls) retained
+      as nullable.
+  - name: continent
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Two-letter continent code with 7 distinct values (AF, AN, AS, EU, NA, OC,
+      SA), null_rate 0.0.
+  - name: iso_country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Two-letter ISO country code with 239 distinct values (e.g. 'AD', 'AE', 'AF'),
+      null_rate 0.0.
+  - name: iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: ISO country-region code with 2169 distinct values (e.g. 'AD-08', 'AE-AZ'),
+      null_rate 0.0.
+  - name: municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Serving-municipality name with 8049 distinct values; null rate 4.0% (360
+      nulls) retained as nullable.
+  - name: scheduled_service
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Binary service flag with 2 distinct values ('no', 'yes'), null_rate 0.0;
+      kept as VARCHAR.
+  - name: icao_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: ICAO identifier with 7820 distinct values (e.g. 'AGAF', 'AGAR'); null rate
+      13.7% (1237 nulls) retained as nullable.
+  - name: iata_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: IATA identifier with 9057 distinct values matching row count (null_rate 0.0);
+      unique per airport.
+  - name: gps_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: GPS code with 8569 distinct values (e.g. '03N', '05AA'); null rate 5.4% (488
+      nulls) retained as nullable.
+  - name: local_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Local airport code with 3193 distinct values; sparsely populated at 63.7%
+      null (5766 nulls), retained as nullable.
+  - name: home_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Airport homepage URL with 2272 distinct values; sparsely populated at 74.9%
+      null (6784 nulls), retained as nullable.
+  - name: wikipedia_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Wikipedia article URL with 7870 distinct values; null rate 13.1% (1185 nulls)
+      retained as nullable.
+  - name: keywords
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Free-text keywords with 2883 distinct values; sparsely populated at 68.0%
+      null (6155 nulls), retained as nullable.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT id
+        FROM silver.silver_ourairports_airports
+        GROUP BY id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:113a01272f19c485ada9b62583be7449fbfd55b60fb304b18139a17614cf0ec2
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionGrain
+  value: id-as-unique-key
+- property: decisionNoDuplicates
+  value: no-dedup-required
+- property: decisionDroppedAirbyteColumns
+  value: excluded-as-capture-artifacts
+- property: decisionElevationCast
+  value: decimal-to-integer
+- property: decisionSparseColumns
+  value: retained-nullable

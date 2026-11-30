@@ -1,0 +1,175 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "tailnum has null_rate=0.0 and distinct_count=3322 equal to row_count=3322, with sample_values such as N10156 and N102UW, supporting a required aircraft identifier.",
+      "required": true,
+      "source_column": "tailnum",
+      "target_name": "tailnum"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "year has null_count=70 and null_rate=0.021072, so nulls are retained; min=1956.0, max=2013.0, and sample_values such as 1956.0 are integral, supporting a DECIMAL to INTEGER cast.",
+      "required": false,
+      "source_column": "year",
+      "target_name": "year"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "type has null_rate=0.0 and distinct_count=3 with distinct_values Fixed wing multi engine, Fixed wing single engine, and Rotorcraft, so it is kept as a required aircraft type description.",
+      "required": true,
+      "source_column": "type",
+      "target_name": "type"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "manufacturer has null_rate=0.0 and distinct_count=35, with sample_values such as AGUSTA SPA, AIRBUS, and BOEING, so it is kept as a required manufacturer name.",
+      "required": true,
+      "source_column": "manufacturer",
+      "target_name": "manufacturer"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "model has null_rate=0.0 and distinct_count=127, with sample_values such as 150, 172E, and 172M, so it is kept as a required aircraft model name.",
+      "required": true,
+      "source_column": "model",
+      "target_name": "model"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "engines has null_rate=0.0 and distinct_values 1.0, 2.0, 3.0, and 4.0, all integral, supporting a DECIMAL to INTEGER cast for engine count.",
+      "required": true,
+      "source_column": "engines",
+      "target_name": "engines"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "seats has null_rate=0.0, min=2.0, max=450.0, and integral sample_values such as 2.0 and 4.0, supporting a DECIMAL to INTEGER cast.",
+      "required": true,
+      "source_column": "seats",
+      "target_name": "seats"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "speed has null_count=3299 and null_rate=0.993076, so it is sparsely populated and retained nullable; distinct_values include 90.0 and 432.0, supporting an INTEGER cast.",
+      "required": false,
+      "source_column": "speed",
+      "target_name": "speed"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "engine has null_rate=0.0 and distinct_count=6, with distinct_values including Turbo-fan and Reciprocating, so it is kept as a required engine type description.",
+      "required": true,
+      "source_column": "engine",
+      "target_name": "engine"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "_airbyte_raw_id has is_airbyte_metadata:true, null_rate=0.0, and distinct_count=3322, marking it as an Airbyte capture identifier to drop.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "_airbyte_extracted_at has is_airbyte_metadata:true, null_rate=0.0, and distinct_count=1 with the value 2026-09-02T23:26:22, identifying it as an Airbyte extraction timestamp to drop.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "_airbyte_meta has is_airbyte_metadata:true, null_rate=0.0, and distinct_count=1 with the JSON value {}, identifying it as Airbyte metadata to drop.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionTableName",
+      "rationale": "The bronze table nyc_planes has row_count=3322 aircraft records, so the cleaned table is named silver_planes.",
+      "value": "silver-planes"
+    },
+    {
+      "key": "decisionDuplicateRows",
+      "rationale": "dataset.duplicate_row_rate=0.0 for row_count=3322, so no exact duplicate rows are removed and dedupe_strategy=none.",
+      "value": "none-observed"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "tailnum has null_rate=0.0 and distinct_count=3322 equal to row_count=3322, making it the smallest defensible grain key.",
+      "value": "tailnum-only"
+    },
+    {
+      "key": "decisionNullYear",
+      "rationale": "year has null_count=70 and null_rate=0.021072, so the silver column keeps nulls rather than failing or imputing them.",
+      "value": "retained-nullable"
+    },
+    {
+      "key": "decisionSparseSpeed",
+      "rationale": "speed has null_count=3299 and null_rate=0.993076, so it is sparsely populated and retained with nulls.",
+      "value": "retained-nullable"
+    },
+    {
+      "key": "decisionIntegerCasts",
+      "rationale": "year min=1956.0 max=2013.0, engines distinct_values=1.0,2.0,3.0,4.0, seats min=2.0 max=450.0, and speed distinct_values include 90.0 and 432.0, supporting DECIMAL to INTEGER casts.",
+      "value": "integral-decimal-cast"
+    },
+    {
+      "key": "decisionAirbyteMetadata",
+      "rationale": "_airbyte_raw_id, _airbyte_extracted_at, and _airbyte_meta are is_airbyte_metadata:true with null_rate=0.0 in row_count=3322, so they are dropped.",
+      "value": "excluded-as-capture-artifacts"
+    },
+    {
+      "key": "decisionRecordKindFlags",
+      "rationale": "type has null_rate=0.0 and distinct_count=3 with values Fixed wing multi engine, Fixed wing single engine, and Rotorcraft, and engine has null_rate=0.0 and distinct_count=6, so the proposal retains text categories without adding derived flags.",
+      "value": "none-needed"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "tailnum"
+  ],
+  "limitations": "The cleanup excludes Airbyte metadata columns and cannot enforce business validity beyond the profiled evidence. It retains nullable year null_rate=0.021072 and sparse speed null_rate=0.993076 without imputation. The zero duplicate_row_rate=0.0 and tailnum uniqueness on row_count=3322 should be measured against the warehouse before approval.",
+  "purpose": "silver_planes is a cleaned aircraft dimension from bronze.nyc_planes that describes each aircraft by tailnum, year, type, manufacturer, model, engine configuration, seats, and speed. It feeds flight and aircraft analytics where tailnum-based joins and descriptive plane attributes are needed.",
+  "target_table": "silver_planes",
+  "usage": "Read tailnum as the unique grain. Treat year and speed as nullable attributes, with speed null for null_count=3299 rows and year null for null_count=70 rows; filter or coalesce those attributes deliberately because no imputation was performed. Keep type and engine as text categories, and note that no row-level deduplication is applied because duplicate_row_rate=0.0."
+}

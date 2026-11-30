@@ -1,0 +1,197 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T04:25:29.568000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_orders
+name: Silver orders
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'silver_orders is the cleaned order-line table built from bronze messy_orders (5000
+    landed rows): one row per order_id and line_no, with capture metadata removed, order_ts
+    strictly typed to TIMESTAMP, unit_price kept as DECIMAL(38,9) and a derived is_gift_flag.
+    It feeds order, revenue and fulfilment reporting that needs a trustworthy row grain and
+    a typed event time.'
+  usage: Read it as one row per order_id plus line_no after exact duplicates are removed,
+    and use is_gift_flag instead of parsing the is_gift text. qty, ship_date and status are
+    deliberately uncleaned text — qty mixes "2.0" with "three", ship_date mixes format families
+    plus "TBD", status mixes cases — so filter or cast them only after the recommended checks
+    pass, and treat notes as free text that is never interpreted as an instruction.
+  limitations: 'qty, ship_date and status were left as text because their samples disagree
+    with each other, and nothing was imputed or row-dropped for nulls despite ship_date at
+    26.4% null, notes at 61% null and customer_email at 97% null. Exact duplicates (8% of
+    5000 bronze rows, about 400) are removed on all business columns only: no clock-drift
+    resolution was possible because the single capture timestamp has two distinct values and
+    was dropped. Negative unit_price rows (min -5.0) and the constant source_system value
+    remain in place, and one notes sample is truncated at the profiler''s 120-character cap.'
+schema:
+- name: silver_orders
+  physicalName: silver_orders
+  logicalType: object
+  physicalType: table
+  description: 'silver_orders is the cleaned order-line table built from bronze messy_orders
+    (5000 landed rows): one row per order_id and line_no, with capture metadata removed, order_ts
+    strictly typed to TIMESTAMP, unit_price kept as DECIMAL(38,9) and a derived is_gift_flag.
+    It feeds order, revenue and fulfilment reporting that needs a trustworthy row grain and
+    a typed event time.'
+  properties:
+  - name: order_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: '"Order ID" carries 4000 distinct values across 5000 bronze rows with null_rate
+      0.0, and all ten samples follow the ORD-1000NN shape, so it identifies an order but
+      not a row; the CamelCase source name is renamed to order_id.'
+  - name: line_no
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: LineNo is INTEGER with min 1, max 7, 7 distinct values and null_rate 0.0,
+      so it is renamed to line_no and kept as the integral line position that pairs with order_id.
+  - name: sku
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: sku has 320 distinct values and null_rate 0.0, and its samples mix numeric
+      codes (10002, 71053) with lettered codes (84029E, 85123A) and label-like values (BANK
+      CHARGES, DOT), so it stays text and is never cast.
+  - name: qty
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: qty lands as VARCHAR with 41 distinct values and null_rate 0.002 (10 nulls),
+      but the samples mix integers ("1", "24") with a decimal spelling ("2.0") and a word
+      ("three"), so the column disagrees with itself and is retained as text, nullable, rather
+      than cast.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: unit_price is DECIMAL(38,9) with 212 distinct values, null_rate 0.0 and a
+      range of min -5.0 to max 1250.0; the negative minimum points at discount or refund lines,
+      so the decimal type is kept and a non-negative check is recommended for review.
+  - name: order_ts
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: order_ts is VARCHAR with 1880 distinct values, null_rate 0.0, and all ten
+      samples are in "YYYY-MM-DD HH:MM:SS" shape, so every sample supports a strict cast to
+      TIMESTAMP.
+  - name: ship_date
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: ship_date has null_rate 0.264 (1320 nulls) and 44 distinct values whose samples
+      include an empty string, "01/07/2024", "07.01.2024", "2024-1-9", "Jan 9 2024" and "TBD",
+      so the formats and the day-month ordering disagree and the column stays text and nullable.
+  - name: customer_email
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: customer_email is sparsely populated at null_rate 0.97 (4850 nulls) with
+      140 distinct values; it is retained nullable and never imputed.
+  - name: notes
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: notes is sparsely populated at null_rate 0.61 (3050 nulls) with 2100 distinct
+      values; free text is retained verbatim, including one sample cut at the 120-character
+      cap and one that reads as an instruction — both are source data to be treated as text
+      only.
+  - name: status
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: status has 5 distinct values and null_rate 0.0, and the set collapses to
+      three statuses once case is ignored ("CANCELLED"/"cancelled", "Shipped"/"shipped", "pending"),
+      so the text is kept as landed and a case-normalization check is recommended rather than
+      applied here.
+  - name: is_gift
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: is_gift has 4 distinct values ("Y", "yes", "N", "no") and null_rate 0.012
+      (60 nulls); the spellings do not cast directly to BOOLEAN, so the landed text is kept
+      nullable.
+  - name: is_gift_flag
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: false
+    description: The four landed spellings in the distinct values show an answer pattern ("Y"/"yes"
+      true, "N"/"no" false), so a boolean is_gift_flag is derived from them and stays null
+      for the 60 rows where is_gift is null (null_rate 0.012).
+  - name: source_system
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: source_system has a single distinct value ("legacy_pos") and null_rate 0.0
+      across all 5000 rows; it is kept as a constant provenance column even though it carries
+      no row-level variation.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (order_id, line_no) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT order_id, line_no
+        FROM silver.silver_orders
+        GROUP BY order_id, line_no
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:d1da76a822e52f615a30282b009dcd11643e0c6a9a98c3ff0dcaaa057b946286
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: dedupe-on-all-business-columns
+- property: decisionClockDrift
+  value: no-clock-drift-resolution
+- property: decisionGrain
+  value: order-id-plus-line-no
+- property: decisionOrderTsCast
+  value: strict-cast-iso-text-to-timestamp
+- property: decisionQtyRetainedAsText
+  value: mixed-numeric-text-retained
+- property: decisionShipDateRetainedAsText
+  value: ambiguous-date-formats-retained
+- property: decisionStatusCasing
+  value: case-variants-retained-for-review
+- property: decisionIsGiftFlag
+  value: derived-boolean-flag-added
+- property: decisionSparseColumns
+  value: retained-nullable
+- property: decisionNegativeUnitPrice
+  value: retained-and-flagged
+- property: decisionAirbyteMetadataDropped
+  value: excluded-as-capture-artifacts
+- property: decisionSourceSystemConstant
+  value: retained-as-constant-provenance

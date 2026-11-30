@@ -1,0 +1,327 @@
+# Draft proposed by gold-mapping-proposer v0.1.0 at 2026-11-29T11:21:25.414000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: gold_flights_mapping
+name: Gold mapping, flights category
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: This mapping contract declares how the silver.silver_flights table enters the gold
+    unified event star as the flights fact category, specifying the time column, grain, degenerate
+    identity, field roles, and types so that the deterministic modeling engine can emit the
+    corresponding gold fact and dimension models without further interpretation.
+  usage: The contract is rendered into an ODCS mapping-contract draft, validated against the
+    frozen schema, linted, and gated by a human reviewer before approval. Once approved, the
+    modeling engine consumes the contract to generate the gold flight fact table and associated
+    dimension models; no manual SQL or ad-hoc logic is written against this mapping.
+  limitations: The mapping does not exclude cancelled flights (is_cancelled = true) or otherwise
+    filter rows; consumers decide whether to include or exclude cancelled operations. Delay
+    and air-time measures are nullable where the flight did not depart or arrive, and aircraft
+    attributes are nullable at roughly 16% where the airframe was not identified; the mapping
+    preserves these nulls rather than imputing. The captured_at column records batch-load
+    timing and carries no business meaning. No transformations, derived columns, or quality
+    rules are proposed here.
+schema:
+- name: flights
+  logicalType: object
+  physicalType: mapping
+  description: 'One row represents a single flight operation: a specific carrier flight number
+    on a specific date departing from one of three New York metropolitan airports (EWR, JFK,
+    LGA) to a domestic or international destination, carrying its scheduled and actual departure
+    and arrival times, delay metrics, air time, route distance, and the aircraft that operated
+    the leg.'
+  entityGroup: flights
+  sourceTable: silver.silver_flights
+  timeColumn: departure_hour_utc
+  timeGrain: hour
+  grain:
+    type: transaction
+    degenerateIdentifiers:
+    - source: derived
+      name: flight_identity
+      derivation: canonical-key-v2
+      of:
+      - flight_date
+      - carrier_code
+      - flight_number
+      - origin_airport
+      - dest_airport
+  properties:
+  - name: flight_date
+    logicalType: date
+    physicalType: DATE
+    required: true
+    mappingRole: dimension
+    description: The calendar date the flight was operated (samples span 2013-01-01 to 2013-06-30,
+      181 distinct dates); a scheduling attribute of the flight, not the event timestamp.
+  - name: carrier_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Two-to-four letter airline designator (16 distinct values such as UA, AA,
+      DL) identifying the operating carrier for each flight.
+  - name: flight_number
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Numeric flight number assigned by the carrier (2994 distinct values, range
+      1–8500); labels the specific service rather than measuring a quantity.
+  - name: origin_airport
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: 'IATA code of the departure airport (3 distinct values: EWR, JFK, LGA), identifying
+      the origin of each flight.'
+  - name: sched_dep_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled departure time in local HHMM format (969 distinct values, range
+      500–2359); a time label for the planned departure, not a measurable quantity.
+  - name: dest_airport
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: IATA code of the arrival airport (100 distinct values such as ATL, BNA, AUS),
+      identifying the destination of each flight.
+  - name: tail_number
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Aircraft tail number (N-number) identifying the specific airframe (3825 distinct
+      values, 1521 nulls ≈ 0.9%); nullable because tail assignment may be missing for some
+      operations.
+  - name: is_cancelled
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    mappingRole: dimension
+    description: 'Boolean flag indicating whether the flight was cancelled (2 distinct values:
+      true, false); a categorical attribute of the flight outcome.'
+  - name: dep_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Actual departure time in local HHMM format (1291 distinct values, range 1–2400,
+      4883 nulls ≈ 2.9%); nullable when the flight did not depart (cancelled), a time label
+      rather than a measure.
+  - name: dep_delay_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: measure
+    description: Departure delay in minutes relative to schedule (469 distinct values, range
+      −33 to 1301, 4883 nulls ≈ 2.9%); a numeric quantity that can be summed or averaged across
+      flights; nullable when the flight did not depart.
+  - name: arr_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Actual arrival time in local HHMM format (1392 distinct values, range 1–2400,
+      5101 nulls ≈ 3.1%); nullable when the flight did not arrive, a time label rather than
+      a measure.
+  - name: sched_arr_hhmm
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Scheduled arrival time in local HHMM format (1134 distinct values, range
+      1–2359); a planned-arrival time label for the flight.
+  - name: arr_delay_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: measure
+    description: Arrival delay in minutes relative to schedule (526 distinct values, range
+      −86 to 1272, 5480 nulls ≈ 3.3%); a numeric quantity that can be summed or averaged across
+      flights; nullable when the flight did not arrive.
+  - name: air_time_minutes
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: measure
+    description: Time spent in the air in minutes (484 distinct values, range 20–695, 5480
+      nulls ≈ 3.3%); a measurable duration for each flight; nullable when the flight did not
+      complete.
+  - name: distance_miles
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: measure
+    description: Great-circle distance of the route in miles (203 distinct values, range 80–4983);
+      a numeric quantity that can be summed or averaged across flights.
+  - name: sched_dep_hour_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Hour-of-day component (5–23) of the scheduled departure in local time (19
+      distinct values); a time label decomposed from sched_dep_hhmm.
+  - name: sched_dep_minute_local
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: Minute component (0–59) of the scheduled departure in local time (60 distinct
+      values); a time label decomposed from sched_dep_hhmm.
+  - name: departure_hour_utc
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: time
+    description: UTC timestamp of the flight's departure at hour-level resolution (3439 distinct
+      values, samples such as 2013-01-01T10:00:00 always show :00:00 minutes); the event timestamp
+      for each flight operation.
+  - name: carrier_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Full legal name of the operating carrier (16 distinct values such as 'United
+      Air Lines Inc.', 'Delta Air Lines Inc.'); a descriptive label paired with carrier_code.
+  - name: aircraft_manufacturer
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Manufacturer of the aircraft used (34 distinct values such as AIRBUS, BOEING,
+      BEECH, 26656 nulls ≈ 16%); nullable because aircraft detail is absent for many flights.
+  - name: aircraft_model
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Model designation of the aircraft (121 distinct values such as 737-800, A321,
+      172N, 26656 nulls ≈ 16%); nullable for the same reason as aircraft_manufacturer.
+  - name: aircraft_manufacture_year
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Year the aircraft was manufactured (46 distinct values, range 1956–2013,
+      29332 nulls ≈ 17.7%); a vintage label for the airframe, not a quantity to aggregate;
+      nullable when aircraft detail is missing.
+  - name: aircraft_seat_count
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: measure
+    description: Number of passenger seats on the aircraft (47 distinct values, range 2–450,
+      26656 nulls ≈ 16%); a count that can be summed or averaged to estimate seat capacity
+      flown; nullable when aircraft detail is missing.
+  - name: aircraft_engine_type
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: 'Type of engine on the aircraft (6 distinct values: Turbo-fan, Turbo-prop,
+      Turbo-jet, Reciprocating, Turbo-shaft, 4 Cycle, 26656 nulls ≈ 16%); a categorical attribute;
+      nullable when aircraft detail is missing.'
+  - name: origin_airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: 'Full name of the origin airport (3 distinct values: John F. Kennedy International
+      Airport, LaGuardia Airport, Newark Liberty International Airport); a descriptive label
+      for origin_airport.'
+  - name: origin_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: 'City or municipality of the origin airport (2 distinct values: New York,
+      Newark); a geographic label for the departure side.'
+  - name: origin_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: 'Elevation of the origin airport in feet (3 distinct values: 13, 18, 21);
+      an airport property that labels the origin rather than measuring the flight event.'
+  - name: origin_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: dimension
+    description: 'Length of the longest runway at the origin airport in feet (3 distinct values:
+      7002, 11000, 14511); an airport property that labels the origin rather than measuring
+      the flight event.'
+  - name: dest_airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Full name of the destination airport (99 distinct values such as Boston Logan
+      International Airport, 3471 nulls ≈ 2.1%); nullable for some destinations where the
+      name was not resolved.
+  - name: dest_municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: City or municipality of the destination airport (95 distinct values such
+      as Atlanta, Austin, 3471 nulls ≈ 2.1%); nullable for the same reason as dest_airport_name.
+  - name: dest_iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: ISO 3166-2 region code of the destination (45 distinct values such as US-CA,
+      US-TX, PR-U-A, 3471 nulls ≈ 2.1%); a geographic label; nullable for the same reason
+      as dest_airport_name.
+  - name: dest_elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Elevation of the destination airport in feet (90 distinct values, range 3–6606,
+      3471 nulls ≈ 2.1%); an airport property that labels the destination rather than measuring
+      the flight event; nullable for the same reason as dest_airport_name.
+  - name: dest_longest_runway_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Length of the longest runway at the destination airport in feet (84 distinct
+      values, range 5076–16000, 3471 nulls ≈ 2.1%); an airport property that labels the destination
+      rather than measuring the flight event; nullable for the same reason as dest_airport_name.
+  - name: captured_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: dimension
+    description: UTC timestamp when the row was loaded into silver (16 distinct values clustered
+      on 2026-09-02T23:25:51–23:26:06); a batch-ingestion marker, not a business event time.
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: gold
+customProperties:
+- property: proposedBy
+  value: gold-mapping-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:2d19b75b44c2aa680549789ba634ee35b281fe90233870346553b2b1fc571e8b
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: propose

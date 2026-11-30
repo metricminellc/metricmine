@@ -1,0 +1,142 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T11:57:01.135000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_planes
+name: Silver nyc planes
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: silver_nyc_planes is the cleaned aircraft reference table built from bronze nyc_planes,
+    carrying one row per tail number with aircraft attributes for fleet and aircraft dimension
+    joins.
+  usage: Join on tailnum and use year, engines, seats, and speed as integer attributes; consumers
+    that require speed must filter IS NOT NULL deliberately because the column is sparsely
+    populated rather than imputed.
+  limitations: No dedupe was applied because duplicate_row_rate is 0.0 across 3322 rows, and
+    the three Airbyte capture columns were excluded. speed has null_rate 0.993076 with 3299
+    nulls and year has null_rate 0.021072 with 70 nulls, both retained as null; the DECIMAL-to-INTEGER
+    casts rely on the profiled samples being integral, and the profile does not prove every
+    row has zero fractional values.
+schema:
+- name: silver_nyc_planes
+  physicalName: silver_nyc_planes
+  logicalType: object
+  physicalType: table
+  description: silver_nyc_planes is the cleaned aircraft reference table built from bronze
+    nyc_planes, carrying one row per tail number with aircraft attributes for fleet and aircraft
+    dimension joins.
+  properties:
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: distinct_count 3322 equals the table row_count 3322 and null_rate is 0.0,
+      with samples such as N10156 and N102UW, so tailnum is kept as the aircraft identifier.
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: null_rate is 0.021072 with 70 nulls, and min 1956.0 and max 2013.0 plus the
+      listed samples are integral, so the DECIMAL column is cast to INTEGER and nulls are
+      retained.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count is 3 with values Fixed wing multi engine, Fixed wing single
+      engine, and Rotorcraft, and null_rate is 0.0, so the landed VARCHAR is kept.
+  - name: manufacturer
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count is 35 and null_rate is 0.0, with samples such as BOEING and
+      AIRBUS, so the landed VARCHAR is kept without a cast.
+  - name: model
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count is 127 and null_rate is 0.0; samples include 150, 172E, and
+      210-5(205), so mixed numeric and alphanumeric values require keeping VARCHAR rather
+      than casting to a number.
+  - name: engines
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: distinct_count is 4 with min 1.0 and max 4.0, all listed values from 1.0
+      to 4.0 are integral, and null_rate is 0.0, so the DECIMAL column is cast to INTEGER.
+  - name: seats
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: min is 2.0, max is 450.0, distinct_count is 48, null_rate is 0.0, and the
+      listed samples 2.0 through 12.0 are integral, so the DECIMAL column is cast to INTEGER.
+  - name: speed
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: null_rate is 0.993076 with 3299 nulls, so speed is sparsely populated and
+      retained nullable; the 13 distinct listed values from 90.0 to 432.0 are integral, so
+      the DECIMAL column is cast to INTEGER.
+  - name: engine
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: distinct_count is 6 with values such as Reciprocating and Turbo-fan, and
+      null_rate is 0.0, so the landed VARCHAR is kept.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (tailnum) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT tailnum
+        FROM silver.silver_nyc_planes
+        GROUP BY tailnum
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:d775f9080fcb9731f1489bfc4933efc20b764c7dff57f90224131c77ea50b3f5
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-observed
+- property: decisionGrain
+  value: tailnum-unique
+- property: decisionIntegralCasts
+  value: decimal-to-integer
+- property: decisionNullHandling
+  value: retain-null-year-and-speed
+- property: decisionModelText
+  value: retained-as-text
+- property: decisionDropCaptureColumns
+  value: airbyte-metadata-excluded
+- property: decisionDerivedFlags
+  value: none-proposed

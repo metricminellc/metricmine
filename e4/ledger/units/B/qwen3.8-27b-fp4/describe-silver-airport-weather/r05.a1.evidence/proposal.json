@@ -1,0 +1,252 @@
+{
+  "changes": [],
+  "columns": [
+    {
+      "description": "IATA three-letter code identifying the airport that produced the observation (EWR, JFK, or LGA).",
+      "logical_type": "string",
+      "name": "airport_code",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0, distinct_count 3 with values EWR, JFK, LGA; a non-null key column for every one of the 13,014 rows.",
+      "required": true
+    },
+    {
+      "description": "The UTC hour at which the weather observation was recorded, ranging from 2013-01-01T06:00:00 through 2013-07-01T03:00:00.",
+      "logical_type": "date",
+      "name": "observed_hour_utc",
+      "physical_type": "TIMESTAMP",
+      "rationale": "null_rate 0.0, distinct_count 4,341 spanning roughly six months of hourly timestamps; required because no nulls were observed.",
+      "required": true
+    },
+    {
+      "description": "The calendar date of the observation expressed in the airport's local timezone, from 2013-01-01 to 2013-06-30.",
+      "logical_type": "date",
+      "name": "observed_date_local",
+      "physical_type": "DATE",
+      "rationale": "null_rate 0.0, distinct_count 181 covering the six-month window; redundant with observed_hour_utc but retained as a convenience date key.",
+      "required": true
+    },
+    {
+      "description": "The hour of day (0-23) in the airport's local timezone, derived from observed_hour_utc and local offset.",
+      "logical_type": "integer",
+      "name": "observed_hour_local",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0, distinct_count 24 with min 0 and max 23; a complete 24-hour cycle with no gaps.",
+      "required": true
+    },
+    {
+      "description": "Air temperature in degrees Fahrenheit at the observation hour.",
+      "logical_type": "number",
+      "name": "temp_f",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.0, distinct_count 130, min 10.94 and max 93.92; a continuous measurement with no nulls in the profile.",
+      "required": true
+    },
+    {
+      "description": "Dew-point temperature in degrees Fahrenheit, indicating atmospheric moisture content.",
+      "logical_type": "number",
+      "name": "dewpoint_f",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.0, distinct_count 119, min -9.94 and max 73.94; negative values are physically valid for sub-freezing dew points.",
+      "required": true
+    },
+    {
+      "description": "Relative humidity as a percentage (0-100).",
+      "logical_type": "number",
+      "name": "humidity_pct",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.0, distinct_count 2,178, min 12.74 and max 100.0; the range is consistent with a bounded percentage measurement.",
+      "required": true
+    },
+    {
+      "description": "Wind direction in degrees (0-360) from which the wind is blowing; null when no wind was detected or the sensor failed to report a direction.",
+      "logical_type": "integer",
+      "name": "wind_dir_degrees",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.016828 (219 nulls of 13,014), distinct_count 37, min 0 and max 360; the small null fraction keeps the column nullable.",
+      "required": false
+    },
+    {
+      "description": "Sustained wind speed in miles per hour; null in the rare case of a sensor gap.",
+      "logical_type": "number",
+      "name": "wind_speed_mph",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.000154 (2 nulls of 13,014), distinct_count 36, min 0.0 and max 1,048.36058; the maximum suggests a possible data-quality outlier in the source.",
+      "required": false
+    },
+    {
+      "description": "Peak wind gust speed in miles per hour during the observation hour; null for the large majority of rows where no gust was recorded.",
+      "logical_type": "number",
+      "name": "wind_gust_mph",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.745505 (9,702 nulls of 13,014), distinct_count 35 among non-null values, min 16.11092 and max 62.14212; the high null fraction is expected because gusts are intermittent events.",
+      "required": false
+    },
+    {
+      "description": "Total precipitation in inches recorded during the observation hour; zero when no rain fell.",
+      "logical_type": "number",
+      "name": "precip_inches",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.0, distinct_count 50, min 0.0 and max 1.06; zero is the most common value and no nulls were observed.",
+      "required": true
+    },
+    {
+      "description": "Barometric pressure in millibars; null when the pressure sensor did not report a reading.",
+      "logical_type": "number",
+      "name": "pressure_mb",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.114953 (1,496 nulls of 13,014), distinct_count 430, min 983.8 and max 1,038.4; the ~11% null rate makes the column non-required.",
+      "required": false
+    },
+    {
+      "description": "Horizontal visibility in miles, reported from a fixed set of discrete NWS values ranging from 0 to 10.",
+      "logical_type": "number",
+      "name": "visibility_miles",
+      "physical_type": "DOUBLE",
+      "rationale": "null_rate 0.0, distinct_count 20 with the full distinct_values list carried by the profile; the discrete value set reflects the standard NWS visibility reporting scale.",
+      "required": true
+    },
+    {
+      "description": "Full human-readable name of the airport (e.g. 'John F. Kennedy International Airport').",
+      "logical_type": "string",
+      "name": "airport_name",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0, distinct_count 3 matching the three airport codes; a dimension attribute constant per airport.",
+      "required": true
+    },
+    {
+      "description": "Municipality in which the airport is located (New York or Newark).",
+      "logical_type": "string",
+      "name": "airport_municipality",
+      "physical_type": "VARCHAR",
+      "rationale": "null_rate 0.0, distinct_count 2 with values 'New York' and 'Newark'; a dimension attribute with a closed two-value set.",
+      "required": true
+    },
+    {
+      "description": "Elevation of the airport field in feet above sea level; constant per airport.",
+      "logical_type": "integer",
+      "name": "airport_elevation_ft",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0, distinct_count 3 with values 13, 18, and 21 feet; a static dimension attribute.",
+      "required": true
+    },
+    {
+      "description": "Length of the airport's longest runway in feet; constant per airport.",
+      "logical_type": "integer",
+      "name": "airport_longest_runway_ft",
+      "physical_type": "INTEGER",
+      "rationale": "null_rate 0.0, distinct_count 3 with values 7,002, 11,000, and 14,511 feet; a static dimension attribute.",
+      "required": true
+    },
+    {
+      "description": "Timestamp indicating when the row was ingested into the warehouse; all rows share one of three consecutive-second values, marking a single batch load.",
+      "logical_type": "date",
+      "name": "captured_at",
+      "physical_type": "TIMESTAMP",
+      "rationale": "null_rate 0.0, distinct_count 3 spanning 2026-09-02T23:26:11 through 2026-09-02T23:26:13; the tight range confirms this is a pipeline load timestamp, not a per-observation event time.",
+      "required": true
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionGrainKeys",
+      "rationale": "3 airports × 4,341 distinct hours ≈ 13,023, which matches the 13,014 row count within the 9-hour gap expected from missing observations; duplicate_row_rate 0.0 confirms whole-row uniqueness.",
+      "value": "airport-code,observed-hour-utc"
+    },
+    {
+      "key": "decisionSparseColumns",
+      "rationale": "These four columns carry non-zero null rates (74.6%, 11.5%, 1.7%, 0.015% respectively) and are retained as nullable rather than dropped; the high null in wind_gust_mph reflects that gusts are intermittent events.",
+      "value": "wind-gust-mph,pressure-mb,wind-dir-degrees,wind-speed-mph"
+    },
+    {
+      "key": "decisionCapturedAt",
+      "rationale": "Only 3 distinct values spanning 2 seconds (2026-09-02T23:26:11–13) indicate a single batch ingestion event, not per-row event time; consumers must use observed_hour_utc for temporal analysis.",
+      "value": "pipeline-load-timestamp"
+    }
+  ],
+  "grain_keys": [
+    "airport_code",
+    "observed_hour_utc"
+  ],
+  "limitations": "The grain (airport_code, observed_hour_utc) is inferred from row counts and distinct values; 3 × 4,341 = 13,023 versus the actual 13,014 rows implies 9 hours are missing, and a deterministic measurement must confirm the grain before approval. The captured_at column is a batch-load timestamp (3 values, 2-second span) and carries no per-observation temporal meaning. Four measurement columns are nullable (wind_gust_mph 74.6%, pressure_mb 11.5%, wind_dir_degrees 1.7%, wind_speed_mph 0.015%); consumers must account for these. The wind_speed_mph maximum of 1,048 mph is likely a source-data outlier that a reviewer should verify.",
+  "proposed_version": "1.0.0",
+  "purpose": "Hourly weather observations for three New York-area airports (JFK, LGA, EWR) from January through June 2013, recording temperature, dew point, humidity, wind, precipitation, pressure, and visibility at each hour, along with static airport dimension attributes.",
+  "quality_rules": [
+    {
+      "column": "",
+      "kind": "row_count_positive",
+      "rationale": "row_count is 13,014; a weather observation table must never be empty for the periods it covers.",
+      "values": []
+    },
+    {
+      "column": "",
+      "kind": "grain_unique",
+      "rationale": "duplicate_row_rate is 0.0 across all 13,014 rows, and 3 airports × 4,341 distinct observed_hour_utc values ≈ 13,023 ≈ 13,014, supporting one row per airport per hour.",
+      "values": []
+    },
+    {
+      "column": "airport_code",
+      "kind": "not_null",
+      "rationale": "null_rate is 0.0 with distinct_count 3; as a grain key it must never be null for the uniqueness rule to hold.",
+      "values": []
+    },
+    {
+      "column": "observed_hour_utc",
+      "kind": "not_null",
+      "rationale": "null_rate is 0.0 with distinct_count 4,341; as a grain key it must never be null for the uniqueness rule to hold.",
+      "values": []
+    },
+    {
+      "column": "humidity_pct",
+      "kind": "non_negative",
+      "rationale": "min is 12.74 and max is 100.0; relative humidity is a percentage that cannot be physically negative.",
+      "values": []
+    },
+    {
+      "column": "precip_inches",
+      "kind": "non_negative",
+      "rationale": "min is 0.0 and max is 1.06; precipitation accumulation cannot be negative.",
+      "values": []
+    },
+    {
+      "column": "airport_code",
+      "kind": "accepted_values_subset",
+      "rationale": "distinct_count is 3 and the profile carries the full distinct_values list; the dataset covers exactly these three New York-area airports.",
+      "values": [
+        "EWR",
+        "JFK",
+        "LGA"
+      ]
+    },
+    {
+      "column": "visibility_miles",
+      "kind": "accepted_values_subset",
+      "rationale": "distinct_count is 20 and the profile carries the full distinct_values list; these are the standard NWS discrete visibility reporting values, a closed set by measurement protocol.",
+      "values": [
+        "0.0",
+        "0.06",
+        "0.12",
+        "0.25",
+        "0.5",
+        "0.75",
+        "1.0",
+        "1.25",
+        "1.5",
+        "1.75",
+        "2.0",
+        "2.5",
+        "3.0",
+        "4.0",
+        "5.0",
+        "6.0",
+        "7.0",
+        "8.0",
+        "9.0",
+        "10.0"
+      ]
+    }
+  ],
+  "stance": "describe",
+  "target_schema": "silver",
+  "target_table": "silver_airport_weather",
+  "usage": "Read one row per airport per UTC hour by joining on airport_code and observed_hour_utc. The airport dimension columns (name, municipality, elevation, longest_runway) are constant per airport_code and safe to look up once. Handle the four nullable measurement columns (wind_dir_degrees, wind_speed_mph, wind_gust_mph, pressure_mb) with NULL-aware logic; wind_gust_mph is null ~75% of the time because gusts are intermittent. Use observed_hour_utc, not captured_at, for any temporal analysis."
+}

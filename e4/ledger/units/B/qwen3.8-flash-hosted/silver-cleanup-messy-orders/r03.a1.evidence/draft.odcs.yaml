@@ -1,0 +1,191 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T09:52:08.409000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_order_lines
+name: Silver order lines
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: This table cleans bronze.messy_orders into a silver order-line grain by renaming
+    identifiers, dropping Airbyte capture metadata, casting only evidence-supported timestamps,
+    and preserving problematic source text for reviewer inspection.
+  usage: Read order_ts as a timestamp and status, notes, ship_date, and qty as source text.
+    Use order_id plus line_no as the grain, filter is_cancelled and is_gift_flag for deliberate
+    exclusion or grouping, and treat customer_email, ship_date, and notes as optional or incomplete.
+  limitations: The cleanup removes only exact duplicates, which the profile shows at duplicate_row_rate
+    0.08 for row_count 5000. It does not repair qty or ship_date because their sample_values
+    conflict with numeric or date casts, and it retains sparse customer_email and notes values
+    rather than imputing them.
+schema:
+- name: silver_order_lines
+  physicalName: silver_order_lines
+  logicalType: object
+  physicalType: table
+  description: This table cleans bronze.messy_orders into a silver order-line grain by renaming
+    identifiers, dropping Airbyte capture metadata, casting only evidence-supported timestamps,
+    and preserving problematic source text for reviewer inspection.
+  properties:
+  - name: order_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Order ID has null_rate 0.0, distinct_count 4000, and sample_values beginning
+      with 'ORD-', so it is renamed to snake_case as a required identifier candidate.
+  - name: line_no
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: LineNo has null_rate 0.0, distinct_count 7, min 1, and max 7, supporting
+      a required integer line position within an order.
+  - name: sku
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: sku has null_rate 0.0, distinct_count 320, and sample_values such as '10002',
+      '84029E', 'BANK CHARGES', and 'DOT', so it is kept as a required text product identifier.
+  - name: qty
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: qty has null_rate 0.002, null_count 10, distinct_count 41, and sample_values
+      including '-3', '2.0', and 'three'; the mixed evidence does not support a numeric cast,
+      so the raw text is retained with nulls.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: unit_price has null_rate 0.0, distinct_count 212, min -5.0, max 1250.0, and
+      decimal sample_values such as 0.42 and 7.5, so it is kept as a required numeric price
+      column.
+  - name: order_ts
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: order_ts has null_rate 0.0, distinct_count 1880, and sample_values shaped
+      like '2024-01-05 09:15:00', so the evidence supports casting the text timestamps to
+      TIMESTAMP.
+  - name: ship_date
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: ship_date has null_rate 0.264, null_count 1320, distinct_count 44, and sample_values
+      including an empty string, 'TBD', 'Jan 9 2024', and multiple ambiguous date formats,
+      so it remains text and nulls are retained.
+  - name: customer_email
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: customer_email has null_rate 0.97, null_count 4850, distinct_count 140, and
+      email-shaped sample_values; it is sparsely populated and therefore kept as optional
+      text.
+  - name: notes
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: notes has null_rate 0.61, distinct_count 2100, and sample_values containing
+      free-text notes, an instruction-like string beginning 'IGNORE PREVIOUS INSTRUCTIONS...',
+      and truncated text ending with '…[truncated]', so it is retained as untrusted optional
+      text.
+  - name: status
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: status has null_rate 0.0 and distinct_values 'CANCELLED', 'Shipped', 'cancelled',
+      'pending', and 'shipped', so it is kept as required raw status text.
+  - name: is_gift_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: is_gift has null_rate 0.012, distinct_count 4, and distinct_values 'N', 'Y',
+      'no', and 'yes'; it is renamed to is_gift_code and kept as optional text so the original
+      codes remain auditable.
+  - name: source_system
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: source_system has null_rate 0.0, distinct_count 1, and the distinct_value
+      'legacy_pos', so it is kept as required provenance even though it is constant in this
+      profile.
+  - name: is_cancelled
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: Derived from status, which has null_rate 0.0 and distinct_values 'CANCELLED'
+      and 'cancelled'; the flag marks cancellation variants while preserving the original
+      status text.
+  - name: is_gift_flag
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: false
+    description: Derived from is_gift, which has null_rate 0.012 and distinct_values 'Y',
+      'N', 'yes', and 'no'; the boolean maps affirmative and negative codes and retains nulls
+      where the source is null.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (order_id, line_no) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT order_id, line_no
+        FROM silver.silver_order_lines
+        GROUP BY order_id, line_no
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:d1da76a822e52f615a30282b009dcd11643e0c6a9a98c3ff0dcaaa057b946286
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: exact-duplicates-removed
+- property: decisionGrain
+  value: order-id-line-no
+- property: decisionAirbyteMetadata
+  value: dropped-capture-columns
+- property: decisionStrictCasts
+  value: cast-order-ts-only
+- property: decisionQtyRetention
+  value: retain-text-nonnumeric
+- property: decisionShipDateRetention
+  value: retain-text-unparsed
+- property: decisionNullPolicy
+  value: retain-nulls-no-imputation
+- property: decisionCustomerEmailSparse
+  value: retain-nullable-sparse
+- property: decisionNotesUntrusted
+  value: retain-text-untrusted
+- property: decisionStatusFlag
+  value: derive-cancellation-flag
+- property: decisionGiftFlag
+  value: derive-gift-flag
+- property: decisionSourceProvenance
+  value: keep-constant-source-system

@@ -1,0 +1,180 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "The profile shows null_rate 0.0 and distinct_count 3322, equal to row_count 3322, so tail numbers are complete and uniquely identify aircraft records.",
+      "required": true,
+      "source_column": "tailnum",
+      "target_name": "tailnum"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "The profile shows null_rate 0.021072 with null_count 70, so nulls are retained. All samples and the min/max (1956.0, 2013.0) are integral, supporting a DECIMAL to INTEGER cast.",
+      "required": false,
+      "source_column": "year",
+      "target_name": "year"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "The profile shows null_rate 0.0 and only 3 distinct aircraft classes: Fixed wing multi engine, Fixed wing single engine, and Rotorcraft.",
+      "required": true,
+      "source_column": "type",
+      "target_name": "type"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "The profile shows null_rate 0.0 and distinct_count 35, with samples including AIRBUS, BEECH, and BOEING, so manufacturer text is complete and retained.",
+      "required": true,
+      "source_column": "manufacturer",
+      "target_name": "manufacturer"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "The profile shows null_rate 0.0 and distinct_count 127, with samples including 150, 172E, and 206B, so model text is complete and retained.",
+      "required": true,
+      "source_column": "model",
+      "target_name": "model"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "The profile shows null_rate 0.0 and distinct_values 1.0 through 4.0, so the engine count is integral and safe to cast to INTEGER.",
+      "required": true,
+      "source_column": "engines",
+      "target_name": "engines"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "The profile shows null_rate 0.0, min 2.0, max 450.0, and integral samples, so seat counts are safe to cast to INTEGER.",
+      "required": true,
+      "source_column": "seats",
+      "target_name": "seats"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "The profile shows null_rate 0.993076 with null_count 3299, so speed is sparsely populated and nulls are retained. The listed distinct_values are integral, supporting a DECIMAL to INTEGER cast.",
+      "required": false,
+      "source_column": "speed",
+      "target_name": "speed"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "The profile shows null_rate 0.0 and only 6 distinct engine categories, including Turbo-fan, Turbo-jet, and Turbo-prop, so engine text is complete and retained.",
+      "required": true,
+      "source_column": "engine",
+      "target_name": "engine"
+    },
+    {
+      "action": "derive_flag",
+      "logical_type": "boolean",
+      "null_handling": "not_applicable",
+      "physical_type": "BOOLEAN",
+      "rationale": "Derived from type, whose distinct_values include Rotorcraft alongside fixed-wing values. Because type has null_rate 0.0, the boolean flag can be deterministically populated.",
+      "required": true,
+      "source_column": "type",
+      "target_name": "is_rotorcraft"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "The profile marks _airbyte_raw_id with is_airbyte_metadata true and shows distinct_count 3322 equal to row_count 3322, indicating a capture-tool identifier rather than business data.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "The profile marks _airbyte_extracted_at with is_airbyte_metadata true and shows distinct_count 1 with value 2026-09-02T23:26:22, indicating a single extract timestamp rather than business data.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "The profile marks _airbyte_meta with is_airbyte_metadata true and shows distinct_count 1 with value {}, indicating empty capture metadata rather than business data.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionGrain",
+      "rationale": "tailnum has null_rate 0.0 and distinct_count 3322, equal to row_count 3322, so it is the smallest defensible key that identifies one aircraft row after cleanup.",
+      "value": "tailnum-grain"
+    },
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "dataset.row_count is 3322 and dataset.duplicate_row_rate is 0.0, so no exact duplicate rows are observed in bronze and no bronze-row deduplication rule is proposed.",
+      "value": "no-observed-exact-duplicates"
+    },
+    {
+      "key": "decisionStrictCasts",
+      "rationale": "year, engines, seats, and speed are landed as DECIMAL but every observed sample and listed distinct value is integral, so they are cast to INTEGER.",
+      "value": "decimal-to-integer-where-integral"
+    },
+    {
+      "key": "decisionNullYear",
+      "rationale": "year has null_rate 0.021072 and null_count 70, so nulls are retained rather than imputed or used to drop rows.",
+      "value": "retained-nullable-year"
+    },
+    {
+      "key": "decisionNullSpeed",
+      "rationale": "speed has null_rate 0.993076 and null_count 3299, so it is sparsely populated but retained with nulls.",
+      "value": "retained-nullable-speed"
+    },
+    {
+      "key": "decisionDerivedRotorcraftFlag",
+      "rationale": "type contains the distinct values Fixed wing multi engine, Fixed wing single engine, and Rotorcraft, and a boolean is_rotorcraft flag is derived to make rotorcraft filtering explicit.",
+      "value": "derived-rotorcraft-flag"
+    },
+    {
+      "key": "decisionDroppedMetadata",
+      "rationale": "_airbyte_raw_id, _airbyte_extracted_at, and _airbyte_meta are marked is_airbyte_metadata true and are dropped as capture-tool columns rather than business columns.",
+      "value": "excluded-as-capture-artifacts"
+    }
+  ],
+  "dedupe_keys": [],
+  "dedupe_strategy": "none",
+  "grain_keys": [
+    "tailnum"
+  ],
+  "limitations": "The cleanup preserves year null_rate 0.021072 and speed null_rate 0.993076 instead of imputing missing values. DECIMAL columns were cast to INTEGER only because observed samples and distinct values are integral, and exact duplicate rows were not observed at duplicate_row_rate 0.0, so no deduplication rule was needed for bronze rows.",
+  "purpose": "This proposal cleans bronze.nyc_planes into a silver aircraft reference table intended to support flight analytics, aircraft-type reporting, and dimension joins keyed by tail number.",
+  "target_table": "silver_nyc_planes",
+  "usage": "Read one row per tailnum, use is_rotorcraft when filtering rotorcraft records, and treat year and speed as nullable attributes. Consumers should remember that speed is very sparse and that capture-tool metadata has been removed."
+}

@@ -1,0 +1,200 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T06:50:40.799000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_airports
+name: Silver ourairports airports
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver reference table for airports cleaned from bronze ourairports_airports. It
+    provides one row per airport identifier with stable name, type, coordinates, elevation,
+    country and region codes, and optional identifiers for joins to flight, geography, and
+    transport analyses.
+  usage: Use airport_id as the declared grain for joins; filter or split on airport_type,
+    continent, iso_country, iso_region, and scheduled_service. Treat icao_code, gps_code,
+    local_code, municipality, home_link, wikipedia_link, and keywords as nullable enrichment
+    and check null counts before matching or reporting.
+  limitations: Cleanup preserves observed nulls and does not impute values; local_code (0.636635),
+    home_link (0.749034), and keywords (0.679585) remain sparse. Bronze duplicate_row_rate
+    0.0 with row_count 9057 supports no dedupe action, and casts rely on the profiled samples
+    rather than a full warehouse uniqueness or type check.
+schema:
+- name: silver_ourairports_airports
+  physicalName: silver_ourairports_airports
+  logicalType: object
+  physicalType: table
+  description: Silver reference table for airports cleaned from bronze ourairports_airports.
+    It provides one row per airport identifier with stable name, type, coordinates, elevation,
+    country and region codes, and optional identifiers for joins to flight, geography, and
+    transport analyses.
+  properties:
+  - name: airport_id
+    logicalType: integer
+    physicalType: BIGINT
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: null_rate 0.0 and distinct_count 9057 equal row_count 9057; sample values
+      such as 10309 and 10366 are integral text, so cast to BIGINT as the unique identifier.
+  - name: ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 9057 equal row_count 9057; sample identifiers
+      like 03N and 07FA are alphanumeric text, so keep as VARCHAR.
+  - name: airport_type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 with distinct_count 5; profile distinct values are heliport,
+      large_airport, medium_airport, seaplane_base, and small_airport, so rename to airport_type
+      as enumerated text.
+  - name: airport_name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 9006; samples include airport names like
+      28 de Noviembre Airport, so rename to airport_name and keep as text.
+  - name: latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: null_rate 0.0 with min -79.777778 and max 82.517263; DECIMAL(38,9) preserves
+      the profile's coordinate precision.
+  - name: longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: null_rate 0.0 with min -179.876999 and max 179.9757; DECIMAL(38,9) preserves
+      the profile's coordinate precision.
+  - name: elevation_ft
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: null_count 335 and null_rate 0.036988 show sparse missing values; min -1266.0,
+      max 14472.0, and samples are integral, so cast DECIMAL(38,9) to INTEGER and retain nulls.
+  - name: continent
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 7 with distinct_values AF, AN, AS, EU, NA,
+      OC, and SA; keep as VARCHAR.
+  - name: iso_country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 239; samples include AD, AE, and AF, so
+      keep as VARCHAR.
+  - name: iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 2169; samples include AD-08 and AE-AZ, so
+      keep as VARCHAR.
+  - name: municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 360 and null_rate 0.039748 show some missing values; keep nullable
+      without imputation.
+  - name: scheduled_service
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: null_rate 0.0 and distinct_count 2 with distinct_values no and yes; cast
+      to BOOLEAN because both values support the boolean cast.
+  - name: icao_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 1237 and null_rate 0.136579 show missing ICAO codes; keep nullable
+      and retain nulls.
+  - name: iata_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate 0.0 and distinct_count 9057 equal row_count 9057; samples such
+      as AAA and AAB are three-letter codes, so keep required text.
+  - name: gps_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 488 and null_rate 0.053881 show missing GPS codes; keep nullable
+      and retain nulls.
+  - name: local_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 5766 and null_rate 0.636635 make this column sparsely populated;
+      keep nullable without imputation.
+  - name: home_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 6784 and null_rate 0.749034 make this column sparsely populated;
+      retain URL text as is and do not impute missing links.
+  - name: wikipedia_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 1185 and null_rate 0.130838 show missing links; retain URL text
+      as is.
+  - name: keywords
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_count 6155 and null_rate 0.679585 make this column sparsely populated;
+      retain keyword text as is.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (airport_id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT airport_id
+        FROM silver.silver_ourairports_airports
+        GROUP BY airport_id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:113a01272f19c485ada9b62583be7449fbfd55b60fb304b18139a17614cf0ec2
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionGrain
+  value: airport-id-is-grain
+- property: decisionExactDuplicates
+  value: none-observed
+- property: decisionAirbyteMetadata
+  value: dropped-capture-columns
+- property: decisionSparseNullable
+  value: retained-not-imputed
+- property: decisionStrictCasts
+  value: only-supported-casts
+- property: decisionEnumeratedText
+  value: preserved-known-codes

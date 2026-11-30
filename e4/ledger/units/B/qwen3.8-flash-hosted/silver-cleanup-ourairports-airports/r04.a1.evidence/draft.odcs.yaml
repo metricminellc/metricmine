@@ -1,0 +1,195 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T11:48:28.180000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_ourairports_airports
+name: Silver ourairports airports
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver airport reference table derived from bronze ourairports_airports for geography,
+    aviation analytics, and downstream airport dimension joins.
+  usage: Read with id as the grain; use scheduled_service as a boolean, and deliberately inspect
+    or filter nullable identifiers and links such as icao_code, gps_code, local_code, home_link,
+    wikipedia_link, and keywords.
+  limitations: The cleanup retained sparse text fields instead of imputing or dropping rows;
+    local_code (0.636635), home_link (0.749034), keywords (0.679585), icao_code (0.136579),
+    gps_code (0.053881), and elevation_ft (0.036988) remain nullable.
+schema:
+- name: silver_ourairports_airports
+  physicalName: silver_ourairports_airports
+  logicalType: object
+  physicalType: table
+  description: Silver airport reference table derived from bronze ourairports_airports for
+    geography, aviation analytics, and downstream airport dimension joins.
+  properties:
+  - name: id
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: id has null_rate 0.0, distinct_count 9057, and integral samples, so it can
+      be cast to INTEGER as the grain.
+  - name: ident
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: ident has null_rate 0.0, distinct_count 9057, and samples such as 03N, so
+      retain it as VARCHAR.
+  - name: type
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: type has null_rate 0.0 and distinct_count 5 across heliport, large_airport,
+      medium_airport, seaplane_base, and small_airport.
+  - name: name
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: name has null_rate 0.0, distinct_count 9047, and airport-name samples such
+      as Aalborg Airport.
+  - name: latitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: latitude_deg has null_rate 0.0, min -79.777778, and max 82.517263, so retain
+      DECIMAL(38,9).
+  - name: longitude_deg
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: longitude_deg has null_rate 0.0, min -179.876999, and max 179.9757, so retain
+      DECIMAL(38,9).
+  - name: elevation_ft
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: elevation_ft has null_rate 0.036988 and null_count 335, with samples from
+      -1266.0 to 14472.0, so retain it as a nullable number.
+  - name: continent
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: continent has null_rate 0.0 and distinct_count 7 with values such as AF,
+      AN, AS, EU, NA, OC, and SA.
+  - name: iso_country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: iso_country has null_rate 0.0 and distinct_count 239, with samples such as
+      AD, AE, and AF.
+  - name: iso_region
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: iso_region has null_rate 0.0 and distinct_count 2169, with samples such as
+      AD-08 and AE-AZ.
+  - name: municipality
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: municipality has null_rate 0.039748 and null_count 360, so retain it as nullable
+      VARCHAR.
+  - name: scheduled_service
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: scheduled_service has null_rate 0.0 and distinct_values yes/no, so cast it
+      to BOOLEAN.
+  - name: icao_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: icao_code has null_rate 0.136579, null_count 1237, and distinct_count 7820,
+      so retain it as nullable VARCHAR.
+  - name: iata_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: iata_code has null_rate 0.0 and distinct_count 9057, so retain it as a required
+      VARCHAR.
+  - name: gps_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: gps_code has null_rate 0.053881, null_count 488, and distinct_count 8569,
+      so retain it as nullable VARCHAR.
+  - name: local_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: local_code has null_rate 0.636635 and null_count 5766, so retain it as sparsely
+      populated nullable VARCHAR.
+  - name: home_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: home_link has null_rate 0.749034 and null_count 6784, so retain it as sparsely
+      populated nullable VARCHAR.
+  - name: wikipedia_link
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: wikipedia_link has null_rate 0.130838 and null_count 1185, so retain it as
+      nullable VARCHAR.
+  - name: keywords
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: keywords has null_rate 0.679585 and null_count 6155, so retain it as sparsely
+      populated nullable VARCHAR.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (id) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT id
+        FROM silver.silver_ourairports_airports
+        GROUP BY id
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:113a01272f19c485ada9b62583be7449fbfd55b60fb304b18139a17614cf0ec2
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionDedupe
+  value: no-exact-duplicates
+- property: decisionMetadata
+  value: excluded-airbyte-capture-columns
+- property: decisionGrain
+  value: id-unique-key
+- property: decisionSparseColumns
+  value: retained-sparse-nulls
+- property: decisionBooleanNormalization
+  value: cast-yes-no-to-boolean
+- property: decisionIntegerIdentifier
+  value: cast-integral-id-to-integer
+- property: decisionCoordinatePrecision
+  value: retain-decimal-coordinates

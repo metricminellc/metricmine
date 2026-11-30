@@ -1,0 +1,166 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T09:24:46.807000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_online_retail_ii
+name: Silver online retail ii
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'Silver line-item table for the Online Retail II ledger: one row per invoice line,
+    carrying invoice, stockcode, invoicedate, quantity, unit price, customer_id and country
+    after the capture-tool columns are stripped, feeding revenue, returns and customer-activity
+    marts.'
+  usage: Read one row per invoice line at the declared grain (invoice, stockcode, invoicedate)
+    and filter is_negative_quantity_line = true to isolate returns and credits before summing
+    revenue; customer_id is null on roughly 30% of lines (null_rate 0.29778), so joins to
+    customer dimensions must be outer joins or route to an 'unknown customer' bucket; country
+    is kept as the landed source label (for example 'EIRE'), not a normalised geography.
+  limitations: Exact duplicate rows (duplicate_row_rate 0.011188, about 506 of 45228 rows)
+    are collapsed on the full business row rather than adjudicated line by line; description
+    whitespace and case are preserved as landed; description (228 nulls, null_rate 0.005041)
+    and customer_id (13468 nulls, null_rate 0.29778) nulls are retained, never imputed, and
+    no rows are dropped for them; no cancellation or record-kind flag was derived for invoice
+    because every sampled invoice value is a plain number, so only the quantity-based negative-line
+    flag is available.
+schema:
+- name: silver_online_retail_ii
+  physicalName: silver_online_retail_ii
+  logicalType: object
+  physicalType: table
+  description: 'Silver line-item table for the Online Retail II ledger: one row per invoice
+    line, carrying invoice, stockcode, invoicedate, quantity, unit price, customer_id and
+    country after the capture-tool columns are stripped, feeding revenue, returns and customer-activity
+    marts.'
+  properties:
+  - name: invoice
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: null_rate is 0.0 (0 null_count across 45228 rows) with 2330 distinct values,
+      and every sample is a plain numeric invoice number ('489434' through '489443'), so the
+      landed VARCHAR is kept verbatim as the invoice identifier.
+  - name: stockcode
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: null_rate is 0.0 with 3141 distinct values, and samples mix plain numeric
+      codes ('10002', '10080') with letter-suffixed variants ('10002R', '10123C', '10123G'),
+      so the column stays VARCHAR rather than a numeric cast.
+  - name: description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: 228 values are null (null_rate 0.005041) out of 3045 distinct descriptions;
+      the null is retained because a missing description does not invalidate the invoice line.
+  - name: quantity
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: The landed DECIMAL(38,9) has null_rate 0.0 and every sample is integral (-1395.0
+      through -504.0) with min -1395.0 and max 5184.0, so it fits INTEGER; negative values
+      are real credits and are preserved.
+  - name: is_negative_quantity_line
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: min is -1395.0 and the sampled values run -1395.0, -1043.0, -1012.0, -954.0
+      through -504.0, showing negative lines that mark returns and credits; the derived boolean
+      makes them filterable while quantity keeps its own cast.
+  - name: invoicedate
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 3
+    description: All 10 samples are ISO-shaped timestamps ('2009-12-01 07:45:00' through '2009-12-01
+      09:50:00') with null_rate 0.0 and 2004 distinct values, so the VARCHAR is cast to TIMESTAMP.
+  - name: price
+    logicalType: number
+    physicalType: DECIMAL(18,4)
+    required: true
+    description: Landed DECIMAL(38,9) with null_rate 0.0, min 0.0 and max 1998.49; samples
+      carry at most two decimal places (0.04, 0.06, 0.10, 0.18), so the type is narrowed to
+      DECIMAL(18,4) with headroom rather than assuming cents.
+  - name: customer_id
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 13468 values are null (null_rate 0.29778) and are retained, while every non-null
+      sample is integral (12346.0 through 12437.0) within min 12346.0 and max 18287.0, so
+      the landed DECIMAL(38,9) narrows safely to INTEGER.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: null_rate is 0.0 with 24 distinct values, sampled as country labels ('Australia',
+      'Austria', 'Belgium', 'Channel Islands', 'EIRE', 'Germany'), so it is kept as landed
+      text without recoding.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (invoice, stockcode, invoicedate) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT invoice, stockcode, invoicedate
+        FROM silver.silver_online_retail_ii
+        GROUP BY invoice, stockcode, invoicedate
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:79f801e1d8182ee55a32a0e3323134a27fec839c5a5478edfb8f5683cf5221f0
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: collapse-exact-duplicates
+- property: decisionGrain
+  value: invoice-stockcode-invoicedate
+- property: decisionCustomerIdNulls
+  value: retained-nullable
+- property: decisionDescriptionNulls
+  value: retained-nullable
+- property: decisionCustomerIdCast
+  value: decimal-to-integer
+- property: decisionQuantityCast
+  value: decimal-to-integer
+- property: decisionInvoicedateCast
+  value: varchar-to-timestamp
+- property: decisionPriceScale
+  value: narrowed-to-decimal-18-4
+- property: decisionNegativeQuantityFlag
+  value: derived-is-negative-quantity-line
+- property: decisionStockcodeText
+  value: kept-as-text
+- property: decisionAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionDescriptionWhitespace
+  value: preserved-verbatim

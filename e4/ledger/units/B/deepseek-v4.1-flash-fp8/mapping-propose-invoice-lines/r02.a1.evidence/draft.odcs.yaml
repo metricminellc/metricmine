@@ -1,0 +1,136 @@
+# Draft proposed by gold-mapping-proposer v0.1.0 at 2026-11-29T06:20:48.770000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: gold_invoice_lines_mapping
+name: Gold mapping, invoice_lines category
+version: 1.2.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'This mapping declares how silver.silver_invoice_lines enters the gold unified
+    event star as the invoice_lines category: the minute-grain invoiced_at time column, the
+    transaction grain with its derived line identity over invoice_id, stock_code, invoiced_at,
+    quantity and unit_price, and each column''s role and type. It is consumed by the deterministic
+    modeling engine, which renders the gold models from the mapping contract without executing
+    any transformation proposed here.'
+  usage: The proposal is rendered into an ODCS mapping contract draft named gold_invoice_lines_mapping,
+    validated against the frozen mapping-contract schema, checked by the validator for groundedness,
+    single time field and grain consistency, and gated by datacontract lint before a human
+    reviews and edits the draft; only an approved contract is handed to the modeling engine.
+  limitations: The mapping deliberately does not filter or exclude cancelled lines or negative
+    quantities, even though is_cancellation distinguishes two values and quantity ranges down
+    to -1395; excluding them is left to consumers. It does not impute or derive customer identity,
+    so the 30.07 percent null customer_id leaves those lines unattributable to a customer,
+    and it declares no quality rules, classifications, ownership or access policy because
+    a mapping contract carries none.
+schema:
+- name: invoice_lines
+  logicalType: object
+  physicalType: mapping
+  description: 'One row of the invoice_lines fact is a single invoiced line item: a stock_code
+    sold in a quantity at a unit_price on an invoice identified by invoice_id and timestamped
+    by invoiced_at, attributed to a country and, where known, a customer_id.'
+  entityGroup: invoice_lines
+  sourceTable: silver.silver_invoice_lines
+  timeColumn: invoiced_at
+  timeGrain: minute
+  grain:
+    type: transaction
+    degenerateIdentifiers:
+    - source: derived
+      name: invoice_line_identity
+      derivation: canonical-key-v2
+      of:
+      - invoice_id
+      - stock_code
+      - invoiced_at
+      - quantity
+      - unit_price
+  properties:
+  - name: invoice_id
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Invoice number that groups line items into one transaction document, with
+      2330 distinct values over 44721 rows and samples such as "489434" and "489435".
+  - name: is_cancellation
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    mappingRole: dimension
+    description: Flag marking whether the line is a cancellation, with only two distinct values
+      (false and true) and no nulls.
+  - name: stock_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Product stock code identifying the item sold, with 3141 distinct values including
+      alphanumeric variants such as "10002", "10002R" and "10123C".
+  - name: product_description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    mappingRole: dimension
+    description: Free-text product name for the line, nullable for 228 rows (null_rate 0.005098)
+      and sampled as "11 PC CERAMIC TEA SET POLKADOT".
+  - name: quantity
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    mappingRole: measure
+    description: Number of units on the line, a measure ranging from -1395 to 5184 and sampled
+      as -1395, -1043 and -1012, so negative values represent returns or cancellations.
+  - name: invoiced_at
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    mappingRole: time
+    description: Timestamp at which the invoice line was recorded, sampled at minute resolution
+      as "2009-12-01T07:45:00" and ranging from 2009-12-01T07:45:00 to 2009-12-23T16:58:00.
+  - name: unit_price
+    logicalType: number
+    physicalType: DECIMAL(10,2)
+    required: true
+    mappingRole: measure
+    description: Price per unit for the line, a measure with 295 distinct values ranging from
+      0.0 to 1998.49 and sampled as 0.0, 0.04 and 0.06.
+  - name: customer_id
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    mappingRole: dimension
+    description: Numeric identifier of the customer on the invoice, nullable for 13446 rows
+      (null_rate 0.300664) and therefore a dimension rather than a measure, sampled as 12346
+      and 12349.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    mappingRole: dimension
+    description: Country associated with the invoice line, with 24 distinct values and samples
+      including "Australia", "Austria" and "Belgium".
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: gold
+customProperties:
+- property: proposedBy
+  value: gold-mapping-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:e65bee8117b65958b8c4741b43509ece19a581dd1d6bad9a7e1da9b67b0b5fcd
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: propose

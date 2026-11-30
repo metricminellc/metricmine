@@ -1,0 +1,237 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T07:45:51.524000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_flights
+name: Silver nyc flights
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: 'silver_nyc_flights cleans the bronze nyc_flights capture of 166158 rows into a
+    typed flight-departure table: one row per scheduled departure from the three New York
+    airports in 2013, with integral identifiers cast to INTEGER and the scheduled hour parsed
+    from text into a timestamp. It feeds on-time-performance reporting, carrier/route/destination
+    aggregates, and delay modelling.'
+  usage: Match flights on the grain (year, month, day, carrier, flight, origin, sched_dep_time),
+    which is the only combination that plausibly identifies a row. dep_time, sched_dep_time,
+    arr_time and sched_arr_time are HHMM integers rather than timestamps and must be decoded
+    on purpose. Departure and arrival measures (dep_time, arr_time, dep_delay, arr_delay,
+    air_time) are null for flights that did not operate, so filter on null explicitly instead
+    of reading null as zero delay.
+  limitations: 'No deduplication was applied because dataset.duplicate_row_rate is 0.0 over
+    166158 rows, and the declared grain is proposed from distinct counts only, not yet measured
+    against the warehouse. Nulls are retained, never imputed: dep_time and dep_delay at 0.029388,
+    arr_time at 0.0307, arr_delay and air_time at 0.032981, tailnum at 0.009154. The cleanup
+    does not decode HHMM integers into times, does not assemble year/month/day into a DATE,
+    and does not derive a cancellation flag; the three _airbyte_* capture columns are excluded,
+    and truncation played no part because no sampled string hit the profiler''s character
+    cap.'
+schema:
+- name: silver_nyc_flights
+  physicalName: silver_nyc_flights
+  logicalType: object
+  physicalType: table
+  description: 'silver_nyc_flights cleans the bronze nyc_flights capture of 166158 rows into
+    a typed flight-departure table: one row per scheduled departure from the three New York
+    airports in 2013, with integral identifiers cast to INTEGER and the scheduled hour parsed
+    from text into a timestamp. It feeds on-time-performance reporting, carrier/route/destination
+    aggregates, and delay modelling.'
+  properties:
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: year lands as DECIMAL(38,9) with distinct_count 1 and min = max = 2013.0,
+      so the single integral value casts to INTEGER without loss; null_rate 0.0 makes it required.
+  - name: month
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: month carries 6 distinct values from min 1.0 to max 6.0 with null_rate 0.0,
+      so DECIMAL to INTEGER is a lossless cast.
+  - name: day
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 3
+    description: day spans min 1.0 to max 31.0 across 31 distinct values with integral samples
+      1.0 through 10.0 and null_rate 0.0, so it is cast to INTEGER and required.
+  - name: dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: dep_time holds 1291 distinct HHMM clock values from min 1.0 to max 2400.0;
+      the samples 1.0-10.0 are integral so it casts to INTEGER, but null_rate 0.029388 (4883
+      nulls) is retained because a missing actual departure is meaningful.
+  - name: sched_dep_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 7
+    description: sched_dep_time has 969 distinct HHMM values from min 500.0 to max 2359.0
+      with integral samples 500.0, 501.0, 505.0 ... 530.0 and null_rate 0.0, so it is cast
+      to INTEGER and required.
+  - name: dep_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: dep_delay ranges min -33.0 to max 1301.0 over 469 distinct values and the
+      negative samples (-33.0 to -19.0) are still integral, so it casts to INTEGER; null_rate
+      0.029388 (4883 nulls) matches dep_time's null_count, leaving the column nullable.
+  - name: arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: arr_time has 1392 distinct values from min 1.0 to max 2400.0 with integral
+      samples 1.0-10.0, so it casts to INTEGER; null_rate 0.0307 (5101 nulls) is higher than
+      dep_time's 4883 and is retained.
+  - name: sched_arr_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: sched_arr_time spans min 1.0 to max 2359.0 over 1134 distinct values with
+      integral samples 1.0-10.0 and null_rate 0.0, so it is cast to INTEGER and required.
+  - name: arr_delay
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: arr_delay ranges min -86.0 to max 1272.0 over 526 distinct values with integral
+      negative samples (-86.0 to -67.0), so it casts to INTEGER; null_rate 0.032981 (5480
+      nulls) is the highest in the table yet far below 0.5, so the nulls are retained.
+  - name: carrier
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 4
+    description: carrier lists 16 distinct two-character airline codes (9E, AA, AS, B6, DL,
+      EV, F9, FL, HA, MQ, OO, UA, US, VX, WN, YV) with null_rate 0.0, so it stays VARCHAR
+      and required.
+  - name: flight
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 5
+    description: flight has 2994 distinct values from min 1.0 to max 8500.0 with integral
+      samples 1.0-10.0 and null_rate 0.0, so the DECIMAL cast to INTEGER is lossless and the
+      column is required.
+  - name: tailnum
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: tailnum is free-text VARCHAR with 3825 distinct values and complete (untruncated)
+      samples such as D942DN and N0EGMQ; null_rate 0.009154 (1521 nulls) means it is retained
+      as nullable.
+  - name: origin
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 6
+    description: origin has exactly 3 distinct values (EWR, JFK, LGA) with null_rate 0.0,
+      so it stays VARCHAR and required.
+  - name: dest
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: dest carries 100 distinct three-letter airport codes (ABQ, ACK, ALB, ATL,
+      AUS ...) with null_rate 0.0, so it stays VARCHAR and required.
+  - name: air_time
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: air_time ranges min 20.0 to max 695.0 over 484 distinct values with integral
+      samples 20.0-29.0, so it casts to INTEGER; null_rate 0.032981 (5480 nulls) matches arr_delay
+      and is retained.
+  - name: distance
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: distance spans min 80.0 to max 4983.0 over 203 distinct values with integral
+      samples (80.0, 94.0, 96.0, 116.0 ...) and null_rate 0.0, so it is cast to INTEGER and
+      required.
+  - name: hour
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: hour has 19 distinct values from min 5.0 to max 23.0 with null_rate 0.0,
+      so the DECIMAL to INTEGER cast is lossless and the column is required.
+  - name: minute
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: minute spans min 0.0 to max 59.0 over exactly 60 distinct values with integral
+      samples 0.0-9.0 and null_rate 0.0, so it is cast to INTEGER and required.
+  - name: time_hour
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: time_hour lands as VARCHAR but every sample is ISO-8601 shaped with a Z suffix
+      (2013-01-01T10:00:00Z through 2013-01-01T19:00:00Z) across 3439 distinct values with
+      null_rate 0.0, so it casts to TIMESTAMP and stays required.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (year, month, day, carrier, flight, origin,
+      sched_dep_time) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT year, month, day, carrier, flight, origin, sched_dep_time
+        FROM silver.silver_nyc_flights
+        GROUP BY year, month, day, carrier, flight, origin, sched_dep_time
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:49b479ac0612017571579cc02b0b7e592474551a14d3adff6e06c01139bdadce
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionAirbyteMetadata
+  value: excluded-as-capture-artifacts
+- property: decisionExactDuplicates
+  value: no-dedupe-required
+- property: decisionGrain
+  value: year-month-day-carrier-flight-origin-sched-dep-time
+- property: decisionIntegralCast
+  value: strict-integral-cast
+- property: decisionClockEncoding
+  value: hhmm-integer-not-timestamp
+- property: decisionTimeHourCast
+  value: iso-text-to-timestamp
+- property: decisionNullDepartureFields
+  value: retained-nullable
+- property: decisionTailnumNulls
+  value: retained-nullable
+- property: decisionYearMonthDay
+  value: left-as-integer-parts

@@ -1,0 +1,181 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T14:03:06.547000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_weather
+name: Silver nyc weather
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Hourly weather observations for three New York City-area airports (EWR, JFK, LGA)
+    drawn from the 2013 U.S. Climate Reference Network. The table feeds downstream dashboards,
+    climate summaries, and anomaly detection that need a single, typed row per airport-hour.
+  usage: Query by origin and time_hour to retrieve one observation per airport per hour. wind_gust
+    is sparsely populated (74.55 % null)—aggregate or join on it only when gust data is specifically
+    required. wind_dir and pressure also carry small null fractions; treat nulls as 'not recorded'
+    rather than zero.
+  limitations: 'Cleanup dropped three Airbyte capture columns (_airbyte_raw_id, _airbyte_extracted_at,
+    _airbyte_meta). No rows were removed: duplicate_row_rate is 0.0. wind_gust is null in
+    74.55 % of rows (gust not recorded), pressure in 11.50 %, wind_dir in 1.68 %, and wind_speed
+    in 0.015 %; these nulls are retained as-is and must be handled downstream. All twelve
+    numeric columns were landed as DECIMAL(38,9) and cast to narrower types; if upstream precision
+    ever exceeds the declared scale, a cast error will surface at load time.'
+schema:
+- name: silver_nyc_weather
+  physicalName: silver_nyc_weather
+  logicalType: object
+  physicalType: table
+  description: Hourly weather observations for three New York City-area airports (EWR, JFK,
+    LGA) drawn from the 2013 U.S. Climate Reference Network. The table feeds downstream dashboards,
+    climate summaries, and anomaly detection that need a single, typed row per airport-hour.
+  properties:
+  - name: origin
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Three distinct IATA airport codes (EWR, JFK, LGA) with null_rate 0.0 and
+      distinct_count 3; retained as the location identifier in the grain.
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Single distinct value 2013.0 (min = max = 2013.0, distinct_count 1, null_rate
+      0.0); all integral, so DECIMAL(38,9) is cast to INTEGER.
+  - name: month
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Six integral values 1.0 through 6.0 (distinct_count 6, null_rate 0.0); DECIMAL(38,9)
+      cast to INTEGER because every sample is a whole number.
+  - name: day
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Thirty-one integral values from 1.0 to 31.0 (distinct_count 31, null_rate
+      0.0); DECIMAL(38,9) cast to INTEGER.
+  - name: hour
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: Twenty-four integral values from 0.0 to 23.0 (distinct_count 24, null_rate
+      0.0); DECIMAL(38,9) cast to INTEGER.
+  - name: temp
+    logicalType: number
+    physicalType: DECIMAL(5,2)
+    required: true
+    description: 130 distinct readings from 10.94 to 93.92 with two decimal places (e.g. 10.94,
+      12.02); DECIMAL(38,9) tightened to DECIMAL(5,2) to match observed precision.
+  - name: dewp
+    logicalType: number
+    physicalType: DECIMAL(5,2)
+    required: true
+    description: 119 distinct values from -9.94 to 73.94 with two decimal places (e.g. -9.94,
+      -5.08); DECIMAL(38,9) tightened to DECIMAL(5,2).
+  - name: humid
+    logicalType: number
+    physicalType: DECIMAL(5,2)
+    required: true
+    description: 2 178 distinct readings from 12.74 to 100.0 with two decimal places (e.g.
+      12.74, 13.95); DECIMAL(38,9) tightened to DECIMAL(5,2).
+  - name: wind_dir
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: 37 integral values 0.0 to 360.0 (degrees) with null_rate 0.016828 (219 nulls);
+      DECIMAL(38,9) cast to INTEGER, nulls retained because the 1.7 % gap is a missing-observation
+      artifact, not a data error.
+  - name: wind_speed
+    logicalType: number
+    physicalType: DECIMAL(8,5)
+    required: false
+    description: 36 values from 0.0 to 1048.36058 with up to five decimal places (e.g. 3.45234,
+      11.5078); null_rate 0.000154 (2 nulls) is negligible—DECIMAL(38,9) cast to DECIMAL(8,5)
+      to match observed precision.
+  - name: wind_gust
+    logicalType: number
+    physicalType: DECIMAL(6,5)
+    required: false
+    description: 35 non-null values from 16.11092 to 62.14212 (five decimal places) but null_rate
+      0.745505 (9 702 of 13 014 rows); sparsely populated—gusts are recorded only when they
+      exceed the steady wind, so nulls are retained rather than imputed.
+  - name: precip
+    logicalType: number
+    physicalType: DECIMAL(4,2)
+    required: true
+    description: 50 values from 0.0 to 1.06 with two decimal places (e.g. 0.01, 0.09); DECIMAL(38,9)
+      tightened to DECIMAL(4,2), null_rate 0.0.
+  - name: pressure
+    logicalType: number
+    physicalType: DECIMAL(6,1)
+    required: false
+    description: 430 values from 983.8 to 1038.4 with one decimal place (e.g. 983.8, 985.7);
+      null_rate 0.114953 (1 496 nulls) reflects intermittent barometer readings—DECIMAL(38,9)
+      cast to DECIMAL(6,1), nulls retained.
+  - name: visib
+    logicalType: number
+    physicalType: DECIMAL(5,2)
+    required: true
+    description: 20 discrete values from 0.0 to 10.0 with two decimal places (e.g. 0.06, 0.25);
+      DECIMAL(38,9) tightened to DECIMAL(5,2), null_rate 0.0.
+  - name: time_hour
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: 4 341 ISO-8601 UTC strings (e.g. 2013-01-01T06:00:00Z) with null_rate 0.0;
+      every sample matches the same Z-suffixed pattern, so VARCHAR is cast to TIMESTAMP.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (origin, time_hour) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT origin, time_hour
+        FROM silver.silver_nyc_weather
+        GROUP BY origin, time_hour
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-27b
+- property: profileHash
+  value: sha256:1dee708bb140addbdb172a3727f79d85a2d7a611bd9c191d56d3e433a8c5777b
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: none-observed
+- property: decisionGrain
+  value: origin-x-time-hour
+- property: decisionDecimalCasts
+  value: 38-9-to-precision-matched
+- property: decisionTimeHourCast
+  value: varchar-to-timestamp
+- property: decisionSparseWindGust
+  value: retained-nullable
+- property: decisionAirbyteMetadataDropped
+  value: three-capture-columns-removed

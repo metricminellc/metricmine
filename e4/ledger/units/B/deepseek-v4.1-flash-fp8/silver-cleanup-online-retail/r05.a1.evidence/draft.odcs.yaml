@@ -1,0 +1,140 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T13:14:27.042000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_online_retail_ii
+name: Silver online retail ii
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver online retail line-item table cleaned from bronze online_retail_ii, feeding
+    sales, product, and customer analytics at invoice-line grain.
+  usage: Read one row per invoice and stockcode after exact duplicates are removed; deliberately
+    handle retained null customer_id (29.778%) and description (0.5041%), and use invoice_date
+    as a TIMESTAMP rather than text.
+  limitations: Cleanup excludes Airbyte capture metadata and does not impute nulls, normalize
+    country labels, or trim description whitespace; customer_id remains 29.778% null and description
+    0.5041% null. Price precision and timestamp casts are based on profile samples and should
+    be checked against the full warehouse before approval.
+schema:
+- name: silver_online_retail_ii
+  physicalName: silver_online_retail_ii
+  logicalType: object
+  physicalType: table
+  description: Silver online retail line-item table cleaned from bronze online_retail_ii,
+    feeding sales, product, and customer analytics at invoice-line grain.
+  properties:
+  - name: invoice
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: Invoice has 0 nulls (null_rate 0.0) and 2,330 distinct values; digit-string
+      samples such as 489434 are retained as VARCHAR to preserve the landed identifier representation.
+  - name: stockcode
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: Stockcode has 0 nulls (null_rate 0.0) and 3,141 distinct values; alphanumeric
+      samples such as 10002R and 10123C require VARCHAR.
+  - name: description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: Description has 228 nulls (null_rate 0.005041) and 3,045 distinct values;
+      it is retained as nullable VARCHAR and nulls are not imputed.
+  - name: quantity
+    logicalType: integer
+    physicalType: BIGINT
+    required: true
+    description: Quantity has 0 nulls, min -1395, max 5184, and integral samples such as -1395.0
+      and 504.0; DECIMAL(38,9) is cast to BIGINT.
+  - name: invoice_date
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    description: Invoicedate has 0 nulls and ISO-shaped samples such as 2009-12-01 07:45:00;
+      it is renamed invoice_date and cast from VARCHAR to TIMESTAMP.
+  - name: price
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: Price has 0 nulls, min 0.0, max 1998.49, and decimal samples such as 0.04;
+      it is retained as DECIMAL(38,9) to avoid narrowing source precision.
+  - name: customer_id
+    logicalType: integer
+    physicalType: BIGINT
+    required: false
+    description: Customer_id has 13,468 nulls (null_rate 0.29778) and integral samples such
+      as 12346.0 and 12417.0; DECIMAL(38,9) is cast to BIGINT with nulls retained.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    description: Country has 0 nulls and 24 distinct labels including Australia, Austria,
+      and EIRE; it is retained as VARCHAR.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (invoice, stockcode) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT invoice, stockcode
+        FROM silver.silver_online_retail_ii
+        GROUP BY invoice, stockcode
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: deepseek/deepseek-v4.1-flash-1017
+- property: profileHash
+  value: sha256:79f801e1d8182ee55a32a0e3323134a27fec839c5a5478edfb8f5683cf5221f0
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionExactDuplicates
+  value: exact-duplicates-removed
+- property: decisionGrain
+  value: invoice-plus-stockcode
+- property: decisionDroppedCaptureColumns
+  value: airbyte-metadata-excluded
+- property: decisionNullCustomerId
+  value: retained-nullable
+- property: decisionDescriptionNulls
+  value: retained-nullable
+- property: decisionQuantityCast
+  value: cast-to-bigint-after-integrality-check
+- property: decisionInvoiceDateCast
+  value: cast-iso-text-to-timestamp
+- property: decisionInvoiceIdentifier
+  value: retained-as-varchar
+- property: decisionPricePrecision
+  value: retained-source-precision
+- property: decisionDescriptionWhitespace
+  value: retained-as-landed
+- property: decisionCountryLabels
+  value: retained-as-landed

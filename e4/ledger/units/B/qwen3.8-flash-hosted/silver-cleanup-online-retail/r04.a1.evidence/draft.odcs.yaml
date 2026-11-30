@@ -1,0 +1,149 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T11:59:12.251000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_online_retail_ii
+name: Silver online retail ii
+version: 1.0.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Clean retail sales line items from bronze online_retail_ii for silver analytics.
+  usage: Read one row per business line after exact capture duplicates are collapsed; filter
+    is_cancellation and is_guest_purchase rather than dropping or imputing nulls.
+  limitations: Cleanup removes capture metadata but cannot add a unique line key; it preserves
+    0.005041 description nulls and 0.29778 customer_id nulls while collapsing duplicate_row_rate=0.011188.
+schema:
+- name: silver_online_retail_ii
+  physicalName: silver_online_retail_ii
+  logicalType: object
+  physicalType: table
+  description: Clean retail sales line items from bronze online_retail_ii for silver analytics.
+  properties:
+  - name: invoice
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: null_rate=0.0, distinct_count=2330, samples include '489434', so kept as
+      required text invoice.
+  - name: stock_code
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: null_rate=0.0, distinct_count=3141, samples include '10002R', so renamed
+      to snake_case text stock_code.
+  - name: description
+    logicalType: string
+    physicalType: VARCHAR
+    required: false
+    description: null_rate=0.005041, null_count=228, distinct_count=3045, so kept as nullable
+      text.
+  - name: quantity
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 4
+    description: null_rate=0.0, min=-1395.0, max=5184.0, samples integral, so cast to INTEGER.
+  - name: invoice_date
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 3
+    description: null_rate=0.0, distinct_count=2004, samples are ISO-shaped like '2009-12-01
+      07:45:00', so renamed and cast to TIMESTAMP.
+  - name: price
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 5
+    description: null_rate=0.0, min=0.0, max=1998.49, samples include 0.04 and 1998.49, so
+      kept as precise number.
+  - name: customer_id
+    logicalType: integer
+    physicalType: INTEGER
+    required: false
+    description: null_rate=0.29778, null_count=13468, min=12346.0, max=18287.0, samples integral,
+      so cast to nullable INTEGER.
+  - name: country
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 6
+    description: null_rate=0.0, distinct_count=24, samples include 'Australia', so kept as
+      required text.
+  - name: is_cancellation
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: quantity min=-1395.0 and samples include negative values, so derive boolean
+      for cancellation or return lines.
+  - name: is_guest_purchase
+    logicalType: boolean
+    physicalType: BOOLEAN
+    required: true
+    description: customer_id null_rate=0.29778, null_count=13468, so derive boolean for rows
+      without identified customer.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (invoice, stock_code, invoice_date, quantity,
+      price, country) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT invoice, stock_code, invoice_date, quantity, price, country
+        FROM silver.silver_online_retail_ii
+        GROUP BY invoice, stock_code, invoice_date, quantity, price, country
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:79f801e1d8182ee55a32a0e3323134a27fec839c5a5478edfb8f5683cf5221f0
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionDedupe
+  value: collapse-business-duplicates
+- property: decisionGrain
+  value: composite-required-business-keys
+- property: decisionNullDescription
+  value: retain-nullable-description
+- property: decisionNullCustomerId
+  value: retain-nullable-customer
+- property: decisionNegativeQuantity
+  value: derive-cancellation-flag
+- property: decisionGuestCustomer
+  value: derive-guest-purchase-flag
+- property: decisionDroppedMetadata
+  value: exclude-capture-columns
+- property: decisionStrictCasts
+  value: cast-only-supported-types

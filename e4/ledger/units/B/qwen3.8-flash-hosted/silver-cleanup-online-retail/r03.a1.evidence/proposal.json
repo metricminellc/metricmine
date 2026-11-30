@@ -1,0 +1,180 @@
+{
+  "columns": [
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "invoice has null_rate 0.0, distinct_count 2330, and digit-like samples such as 489434, so it remains required text.",
+      "required": true,
+      "source_column": "invoice",
+      "target_name": "invoice"
+    },
+    {
+      "action": "rename",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "stockcode has null_rate 0.0, distinct_count 3141, and alphanumeric samples such as 10002R, so it is renamed stock_code and remains required text.",
+      "required": true,
+      "source_column": "stockcode",
+      "target_name": "stock_code"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "retain_null",
+      "physical_type": "VARCHAR",
+      "rationale": "description has null_rate 0.005041, null_count 228, distinct_count 3045, and free-text samples such as ANIMAL STICKERS, so nulls are retained.",
+      "required": false,
+      "source_column": "description",
+      "target_name": "description"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "not_applicable",
+      "physical_type": "INTEGER",
+      "rationale": "quantity has null_rate 0.0, distinct_count 233, min -1395.0, max 5184.0, and integral samples such as -1395.0, so DECIMAL(38,9) is cast to INTEGER.",
+      "required": true,
+      "source_column": "quantity",
+      "target_name": "quantity"
+    },
+    {
+      "action": "rename_and_cast",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "invoicedate has null_rate 0.0, distinct_count 2004, and ISO-shaped samples such as 2009-12-01 07:45:00, so it is renamed invoice_date and cast to TIMESTAMP.",
+      "required": true,
+      "source_column": "invoicedate",
+      "target_name": "invoice_date"
+    },
+    {
+      "action": "cast",
+      "logical_type": "number",
+      "null_handling": "not_applicable",
+      "physical_type": "DECIMAL(10,2)",
+      "rationale": "price has null_rate 0.0, distinct_count 295, min 0.0, max 1998.49, and decimal samples such as 0.04, so it is cast to DECIMAL(10,2).",
+      "required": true,
+      "source_column": "price",
+      "target_name": "price"
+    },
+    {
+      "action": "cast",
+      "logical_type": "integer",
+      "null_handling": "retain_null",
+      "physical_type": "INTEGER",
+      "rationale": "customer_id has null_rate 0.29778, null_count 13468, distinct_count 1045, min 12346.0, max 18287.0, and integral samples such as 12346.0, so it is cast to INTEGER and nulls are retained.",
+      "required": false,
+      "source_column": "customer_id",
+      "target_name": "customer_id"
+    },
+    {
+      "action": "keep",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "country has null_rate 0.0, distinct_count 24, and sample_values such as Australia and EIRE, so it remains required text.",
+      "required": true,
+      "source_column": "country",
+      "target_name": "country"
+    },
+    {
+      "action": "derive_flag",
+      "logical_type": "boolean",
+      "null_handling": "not_applicable",
+      "physical_type": "BOOLEAN",
+      "rationale": "quantity has min -1395.0 and sample_values such as -1395.0 and -1043.0, so a boolean flag marks negative lines as likely returns or cancellations.",
+      "required": true,
+      "source_column": "quantity",
+      "target_name": "is_negative_quantity"
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "VARCHAR",
+      "rationale": "_airbyte_raw_id has is_airbyte_metadata true, null_rate 0.0, and distinct_count 45228 equal to dataset.row_count 45228, so it is dropped as capture metadata.",
+      "required": false,
+      "source_column": "_airbyte_raw_id",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "date",
+      "null_handling": "not_applicable",
+      "physical_type": "TIMESTAMP",
+      "rationale": "_airbyte_extracted_at has is_airbyte_metadata true, null_rate 0.0, and distinct_count 2 with distinct_values 2026-07-27T10:24:46 and 2026-07-27T10:24:47, so it is dropped as capture metadata.",
+      "required": false,
+      "source_column": "_airbyte_extracted_at",
+      "target_name": ""
+    },
+    {
+      "action": "drop",
+      "logical_type": "string",
+      "null_handling": "not_applicable",
+      "physical_type": "JSON",
+      "rationale": "_airbyte_meta has is_airbyte_metadata true, null_rate 0.0, distinct_count 1, and distinct_values '{}', so it is dropped as empty capture metadata.",
+      "required": false,
+      "source_column": "_airbyte_meta",
+      "target_name": ""
+    }
+  ],
+  "decisions": [
+    {
+      "key": "decisionExactDuplicates",
+      "rationale": "dataset.row_count is 45228 and dataset.duplicate_row_rate is 0.011188, so exact duplicate bronze rows are collapsed to one row.",
+      "value": "collapse-exact-duplicates"
+    },
+    {
+      "key": "decisionDedupeKeys",
+      "rationale": "Dedupe uses invoice, stock_code, description, quantity, invoice_date, price, customer_id, and country; the derived is_negative_quantity flag is not part of duplicate identity.",
+      "value": "all-business-target-columns"
+    },
+    {
+      "key": "decisionGrain",
+      "rationale": "invoice and stock_code both have null_rate 0.0, distinct_count 2330 and 3141, and identify one transaction line after exact duplicates are removed; a human measures uniqueness against the warehouse.",
+      "value": "invoice-and-stock-code"
+    },
+    {
+      "key": "decisionNegativeQuantity",
+      "rationale": "quantity has min -1395.0 and sample_values such as -1395.0 and -1043.0, so negative rows are retained and flagged by is_negative_quantity.",
+      "value": "retain-and-flag-negative-quantity"
+    },
+    {
+      "key": "decisionNullableColumns",
+      "rationale": "customer_id has null_rate 0.29778 and null_count 13468, and description has null_rate 0.005041 and null_count 228, so nulls are retained without imputation.",
+      "value": "retain-null-customer-and-description"
+    },
+    {
+      "key": "decisionStrictCasts",
+      "rationale": "quantity and customer_id have integral samples, invoicedate has ISO-shaped samples, and price has decimals through 1998.49, so strict casts are proposed where evidence supports them.",
+      "value": "cast-integral-decimal-and-iso-timestamp"
+    },
+    {
+      "key": "decisionAirbyteMetadata",
+      "rationale": "_airbyte_raw_id, _airbyte_extracted_at, and _airbyte_meta have is_airbyte_metadata true and are dropped; their null_rate 0.0 does not make them business columns.",
+      "value": "drop-capture-metadata-columns"
+    }
+  ],
+  "dedupe_keys": [
+    "invoice",
+    "stock_code",
+    "description",
+    "quantity",
+    "invoice_date",
+    "price",
+    "customer_id",
+    "country"
+  ],
+  "dedupe_strategy": "exact_duplicates",
+  "grain_keys": [
+    "invoice",
+    "stock_code"
+  ],
+  "limitations": "Cleanup only removes exact duplicate rows indicated by duplicate_row_rate 0.011188; it does not impute customer_id null_rate 0.29778 or description null_rate 0.005041, and no line identifier exists to guarantee uniqueness if the same stock_code appears multiple times in one invoice.",
+  "purpose": "silver_online_retail_ii is the cleaned transaction-line retail table for customer, country, product, quantity, revenue, and return or cancellation analyses.",
+  "target_table": "silver_online_retail_ii",
+  "usage": "Read one row per invoice and stock_code transaction line, filter is_negative_quantity deliberately for return or cancellation analysis, and decide how to handle nullable customer_id and description before joining master data."
+}

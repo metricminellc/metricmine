@@ -1,0 +1,170 @@
+# Draft proposed by silver-cleanup-proposer v0.1.0 at 2026-11-29T11:13:01.021000+00:00.
+# Review before approval (D-24): merge is approval; drafts never auto-land.
+apiVersion: v3.1.0
+kind: DataContract
+id: silver_nyc_weather
+name: Silver nyc weather
+version: 1.1.0
+status: draft
+domain: retail
+dataProduct: metricmine
+tenant: metricmine
+description:
+  purpose: Silver NYC weather observations cleaned from bronze nyc_weather, intended to support
+    hourly airport-origin weather analytics.
+  usage: Read rows at the origin and time_hour grain. Treat nulls deliberately in wind_dir,
+    wind_speed, wind_gust, and pressure because those metrics are retained as nullable.
+  limitations: The proposal drops Airbyte metadata, applies dedupe_strategy none because duplicate_row_rate
+    is 0.0, and leaves sparse nulls retained with wind_gust at null_rate 0.745505 and pressure
+    at null_rate 0.114953.
+schema:
+- name: silver_nyc_weather
+  physicalName: silver_nyc_weather
+  logicalType: object
+  physicalType: table
+  description: Silver NYC weather observations cleaned from bronze nyc_weather, intended to
+    support hourly airport-origin weather analytics.
+  properties:
+  - name: origin
+    logicalType: string
+    physicalType: VARCHAR
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    description: origin has null_rate 0.0 and distinct_values [EWR, JFK, LGA], so keep it
+      as a required airport identifier.
+  - name: year
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: year has null_rate 0.0, min and max 2013.0, and distinct_values [2013.0];
+      integral samples justify DECIMAL to INTEGER.
+  - name: month
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: month has null_rate 0.0 and distinct_values [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+      integral samples justify DECIMAL to INTEGER.
+  - name: day
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: day has null_rate 0.0, min 1.0, max 31.0, and sample_values 1.0 through 10.0;
+      integral evidence justifies DECIMAL to INTEGER.
+  - name: hour
+    logicalType: integer
+    physicalType: INTEGER
+    required: true
+    description: hour has null_rate 0.0, min 0.0, max 23.0, and sample_values 0.0 through
+      9.0; integral evidence justifies DECIMAL to INTEGER.
+  - name: temp
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: temp has null_rate 0.0, distinct_count 130, min 10.94, max 93.92, and fractional
+      samples; keep as decimal.
+  - name: dewp
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: dewp has null_rate 0.0, distinct_count 119, min -9.94, max 73.94, and fractional
+      samples; keep as decimal.
+  - name: humid
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: humid has null_rate 0.0, distinct_count 2178, min 12.74, max 100.0, and fractional
+      samples; keep as decimal.
+  - name: wind_dir
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: wind_dir has null_rate 0.016828, null_count 219, min 0.0, and max 360.0;
+      retain as nullable decimal.
+  - name: wind_speed
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: wind_speed has null_rate 0.000154, null_count 2, min 0.0, max 1048.36058,
+      and fractional samples; retain as nullable decimal.
+  - name: wind_gust
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: wind_gust has null_rate 0.745505, null_count 9702, min 16.11092, max 62.14212,
+      and fractional samples; retain as nullable decimal despite sparse population.
+  - name: precip
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: precip has null_rate 0.0, distinct_count 50, min 0.0, max 1.06, and fractional
+      samples; keep as decimal.
+  - name: pressure
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: false
+    description: pressure has null_rate 0.114953, null_count 1496, min 983.8, max 1038.4,
+      and fractional samples; retain as nullable decimal.
+  - name: visib
+    logicalType: number
+    physicalType: DECIMAL(38,9)
+    required: true
+    description: visib has null_rate 0.0, distinct_count 20, min 0.0, max 10.0, and fractional
+      distinct_values; keep as decimal.
+  - name: time_hour
+    logicalType: date
+    physicalType: TIMESTAMP
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+    description: time_hour has null_rate 0.0, distinct_count 4341, and ISO-shaped samples
+      such as 2013-01-01T06:00:00Z; cast VARCHAR to TIMESTAMP.
+  quality:
+  - type: library
+    metric: rowCount
+    description: The table is never empty
+    severity: error
+    mustBeGreaterThan: 0
+  - type: sql
+    description: 'Grain enforcement: no duplicate (origin, time_hour) combinations'
+    severity: error
+    query: |
+      SELECT COUNT(*) FROM (
+        SELECT origin, time_hour
+        FROM silver.silver_nyc_weather
+        GROUP BY origin, time_hour
+        HAVING COUNT(*) > 1
+      )
+    mustBe: 0
+servers:
+- server: local
+  type: duckdb
+  database: warehouse/metricmine.duckdb
+  schema: silver
+customProperties:
+- property: proposedBy
+  value: silver-cleanup-proposer
+- property: proposerVersion
+  value: 0.1.0
+- property: promptVersion
+  value: 1.0.0
+- property: modelId
+  value: qwen/qwen3.8-flash
+- property: profileHash
+  value: sha256:1dee708bb140addbdb172a3727f79d85a2d7a611bd9c191d56d3e433a8c5777b
+- property: proposedAt
+  value: '2026-11-29'
+- property: proposerStance
+  value: cleanup
+- property: decisionAirbyteMetadata
+  value: dropped-as-capture-artifacts
+- property: decisionExactDuplicates
+  value: none-exact-duplicates
+- property: decisionGrain
+  value: origin-and-time_hour
+- property: decisionIntegralDateParts
+  value: decimal-to-integer-cast
+- property: decisionIsoTimeCast
+  value: varchar-to-timestamp-cast
+- property: decisionNullSparseMetrics
+  value: retained-nullable
