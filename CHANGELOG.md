@@ -22,6 +22,20 @@ measurements.
   2.1.332 (15 of 15) and Claude Desktop 6.28899.6 (9 of 9), with the
   lane's index row. Nothing in the lane binds; no decision and no
   finding is minted; the serving layer on main keeps its five tools.
+- `docs/experiments/e4-open-weight-hosts.md`, the record of E4,
+  open-weight models as the consumer's host model and as proposers, as
+  measured through OpenRouter in one batch from 2026-11-29 03:21 UTC to
+  2026-11-30 00:57 UTC, on the branch `experiment/e4-open-weight-hosts`
+  at `494090c` under a key committed before run one (1,260 units, 1,259
+  results): as the host model the Qwen3.8 27B passed 14 of 14 fixtures
+  at 8-bit and at 4-bit against the Sonnet 5.5 baseline's 14 of 14, and
+  as proposers, on bars of agreement with contracts the author wrote
+  (never accuracy), set from E3's sonnet-5 baseline, none of the four
+  arms cleared every bar (mapping four, amend three, describe one,
+  cleanup none), with the lane's index row. Hosted endpoints only: no
+  model ran on a local machine. Nothing in the lane binds; no decision
+  and no finding is minted; the proposers on main stay Claude models
+  (D-21, D-34).
 
 ### Changed
 
