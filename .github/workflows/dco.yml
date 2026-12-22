@@ -6,6 +6,15 @@ name: dco
 # message from the pull request; certification happened on the branch
 # commits this check already gated. Blocking from its first pull request
 # (Arc 4 ruling): a red DCO check does not merge.
+#
+# The job stands down on a release pull request, whose head branch is
+# this repository's staging. Every staging commit was certified when it
+# entered staging, and the squash commits that make up a release may
+# not carry a sign-off trailer. The condition is a job-level if on
+# purpose: GitHub reports a job skipped that way as Success to required
+# checks, while a workflow skipped by a branches or paths filter stays
+# Pending and blocks the merge. The second half keeps the check on for
+# a fork whose branch is also named staging.
 
 on:
   pull_request:
@@ -20,6 +29,7 @@ concurrency:
 jobs:
   dco:
     name: DCO (sign-off on pull request commits)
+    if: github.event.pull_request.head.ref != 'staging' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
