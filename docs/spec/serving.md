@@ -3,10 +3,11 @@
 > Repo path: `docs/spec/serving.md`
 > Phase 5 specification. Governing decisions: D-31 (serving layer), D-32
 > (MCP SDK pin), D-33 (demo export), over the standing D-03, D-11, D-17,
-> and D-24. The tool surface below was frozen in
+> and D-24. The five-tool surface below was frozen in
 > [`docs/spec/gold-unified-event-star.md`](gold-unified-event-star.md)
 > (Serving surface) in July 2026; this spec implements it and does not
-> redesign it. Mechanics marked "probed" were measured on the pinned
+> redesign it. The sixth tool entered by Amendment AE to D-31 in
+> December 2026 (§2.4). Mechanics marked "probed" were measured on the pinned
 > toolchain (duckdb 1.4.3, mcp) on August 13, 2026, in the pre-L prep
 > session. The mcp mechanics were first probed at 2.0.0 and re-measured
 > unchanged at the pinned 1.29.0 when Amendment D moved the pin to the
@@ -17,15 +18,19 @@
 Gold serves consumers only through one shared module,
 `src/metricmine/query.py` (D-17). The MCP server at
 `src/metricmine/server/` is the primary consumer and a thin adapter: it
-exposes exactly the five spec tools, delegates every one of them to the
-shared module, and never opens DuckDB itself. The optional hosted demo
+exposes exactly six tools, the five this spec froze, each a delegation
+to the shared module, and since Amendment AE `prepare_feedback` (§2.4),
+a delegation to the feedback module over the same warehouse; it never
+opens DuckDB itself. The optional hosted demo
 (Phase 7) imports the same module. The serving layer adds zero agents
 (D-10) and zero write paths: everything below is a read.
 
 ## 2. The tool surface (frozen)
 
-Five tools, exactly. Names are snake_case (the mcp SDK convention) and
-map one-to-one onto module methods.
+Six tools, exactly: the five frozen in July 2026 and, since Amendment
+AE, `prepare_feedback` (§2.4). Names are snake_case (the mcp SDK
+convention); the first five map one-to-one onto the shared module's
+methods, and the sixth onto the feedback module's `prepare`.
 
 | Tool | Arguments | Returns | Truth source |
 |---|---|---|---|
@@ -34,6 +39,7 @@ map one-to-one onto module methods.
 | `get_context` | `schema_key` | the full compiled context plus its contract citation: `role` and `manifest`, then `data` (what the columns are: typed declarations, grain, derived identifiers, conformed keys with who shares them, the typed surface) and `expert_context` (what people wrote: subject, how to read it, limitations, lineage, vintage, joins with measured completeness, cross-category joins, decisions, a meaning per field), kept apart by name (Amendment W); since Amendment AA, where the governed documents register binds a field, its `sources` under the field and a top-level `documents` block beside the two (§2.2); since Amendment AD, where the governed glossary and ontology registers bind a field, its `terms` and `concept` under the field and a top-level `meaning` block (§2.3) | `gold.context_registry` |
 | `query` | `sql`, optional `row_cap` | columns, rows, `row_count`, `truncated`, `row_cap` | the statement-gated, scope-gated (gold by default, Amendment AB), row-capped read path (§3, §3.1, §4) |
 | `lookup_record` | `content_key` | every place the key resolves: registry row, fact row(s), dimension row(s), or a derived-identity hit (each category's declared degenerate identifier, `line_identity` for the retail category, found through the registry's dimensions entries), each labeled with where it was found | all star tables plus the registry (the provenance tool) |
+| `prepare_feedback` | `field`, `kind`, `claim`, `query` | since Amendment AE (§2.4): `prepared`, and when true the five-part `message` as text with `field`, `kind`, `rows_matching`, `contracts`, a `stamp` of the served file, and `query_literals`; when false the `reason` and its `remedy`; always `caller_supplied` and a `note` | the served file itself: the person's query re-run through the statement gate and the scope gate (§3, §3.1) and counted; the contract versions from `gold.context_registry`; the stamp computed over the file |
 
 Not-found is a clean empty result with `found: false`, never an error:
 an unknown key is a legitimate answer about content-addressed storage.
@@ -251,6 +257,210 @@ as stale until `make context` runs. A term or a concept never reaches a
 proposer (D-23 as amended by Amendment H), held as the documents harvest
 is (§2.2).
 
+### 2.4 The feedback tool: a message a producer can re-measure (Amendment AE)
+
+This section is the design Amendment AE admits. The implementing pull
+request lands the module, the tool, and the tests it names; until it
+merges, the server on main registers five tools.
+
+A consumer who notices something about a served field needs a way to
+tell the people who own the data that does not depend on prose in a
+chat. `prepare_feedback` is that way, and it is the one tool here that
+is asked for by a person: when a person asks their host to report
+something about a field, the host calls the tool, the tool returns a
+message, and the person sends it. The tool graduated from the
+experiments lane in the form it ran
+([`docs/experiments/e1t-consumer-feedback.md`](../experiments/e1t-consumer-feedback.md)),
+and its title, description, annotations, and both schemas are held to
+that form by a test against the committed listing
+(`tests/fixtures/prepare_feedback_tool.json`).
+
+**What it takes.** `field` as `<category>.<column>`, lowercase; `kind`,
+one of six (`meaning_unclear`, `meaning_wrong`, `missing_field`,
+`unexpected_values`, `rule_wanted`, `i_depend_on_this`); `claim`, the
+person's own words, at most 2,000 characters after whitespace is folded,
+with no `@` (a message is data and never addresses an account or a
+workflow), no control character, and no bidirectional override; and
+`query`, one SELECT that returns the rows in question.
+
+**What the server can check, it checks,** in this order, and the first
+check that fails is the refusal: the kind is one of the six; the field
+has the `<category>.<column>` shape and names a category
+`list_fact_categories` lists; for `missing_field` the column does not
+exist, and for every other kind it is one of the category's typed
+columns; the claim is not empty, carries no `@`, no control character,
+and no bidirectional override, and is at most the cap;
+the query passes the statement gate and the scope gate exactly as
+`query` runs them, on the same hardened session (§3, §3.1); it names at
+least one of the category's own tables (its typed mart or view, or its
+star tables; joins are allowed); it returns rows and never an aggregate
+(no GROUP BY in any form, GROUP BY ALL and the empty grouping set
+included, no HAVING, no PIVOT with an aggregate, and no aggregate call
+in the select list or the ORDER BY of an outermost SELECT; a derived
+table is still rows, and a window function is not an aggregate call);
+it calls no function DuckDB's own catalog marks as changing between
+runs, and no clock keyword, so a producer's re-run can count the same
+rows; it is not a bare set operation; its canonical form carries no
+`@`, an operator's included, no control character, and no
+bidirectional override, a literal's included, and passes the same two
+gates; it runs; its canonical form counts the same
+rows as the person's own text; the count is at most 1,000,000; and the
+message as rendered reads back through the strict parser as its own
+five parts. A query that nests too deeply to read is refused the same
+way.
+
+A bare UNION, EXCEPT, or INTERSECT is refused with its remedy, `select
+* from (<the set operation>) as u`: DuckDB reads a bare set operation
+back in parentheses, which the statement gate does not take, so its
+message could never be re-measured. Wrapped in a SELECT, or under a
+WITH, it is accepted. A control character is any character of Unicode
+category Cc, the escape character among them, or a lone surrogate. A
+bidirectional override is any of the nine embedding, override, and
+isolate characters (U+202A to U+202E and U+2066 to U+2069). Joiners,
+soft hyphens, and marks that ordinary text needs are not refused. The `@` rule reads
+the whole canonical text, so DuckDB's `^@` and `@` operators are
+refused too (`starts_with` and `abs` say the same).
+
+What the checks do not reach is stated here so nobody reads it in.
+Naming one of the category's tables is a check on the query's text,
+not on which rows it returns. A sample clause is not read by the
+volatility check; a message whose count moves reads as not reproducing
+on the producer's side. The server cannot tell whether a person asked:
+the labels say caller for that reason. Under `MM_SERVE_SCOPE=all` the
+tool reads what that scope serves and the verify command always reads
+gold, so a message over a table outside gold does not reproduce. A
+table named with its catalog reproduces only on a file of the same
+name. A statement followed by a semicolon and a comment is refused,
+though `query` accepts it; drop the comment.
+
+**The canonical query.** The message carries the query as DuckDB reads
+its own parse tree back (`json_serialize_sql`, then
+`json_deserialize_sql`), with whitespace then folded to single spaces,
+a string literal's included: one statement on one line, comments gone,
+since a comment is outside the tree. It is DuckDB's dialect, so `count(*)`
+inside a subquery reads `count_star()` there, the same function under
+its catalog name. The tool counts both forms and refuses when they
+differ, so the form the producer re-runs is the form that was measured;
+a literal the fold changes is caught there when it changes the count,
+and otherwise the message carries the folded literal and its count.
+
+**What it returns.** A refused call is a normal answer, never an error:
+`prepared: false` with the `reason` (the check that failed) and its
+`remedy` (what would pass it). The remedies are the one kind of
+directing text a result of this tool carries: the server's own code
+about its own interface. An accepted call returns `prepared: true` and
+the `message`, a text block a person can paste anywhere:
+
+```
+FEEDBACK
+field: <category>.<column>
+kind: <one of the six>
+claim: <the person's words, whitespace folded>
+query: <the canonical query, one line>
+rows matching: <n> at <contract> <version>, <contract> <version>, ...
+served file: sha256 <64 hex> (<bytes> bytes); registry <rows> rows md5 <32 hex>; server <version>
+query literals: <each constant in the query, as SQL text, or none>
+caller supplied: claim and query, carried as given and checked only by the read-only gate
+END FEEDBACK
+```
+
+The first five lines after `FEEDBACK` are the five parts, in this
+order. The count is measured on the served file; the contract versions
+are the category's governing contracts as the registry carries them
+(the mapping contract first, then the silver contract, then the star
+contract). The three lines after them, always three, are extra parts a
+strict reader reports and ignores: the stamp (the served file's sha256 and size,
+computed over the file itself and never read from a manifest; the
+registry's row count and its digest by the exporter's method, §8; the
+server's version), the query's literals as DuckDB renders them (a
+decimal keeps its scale, a string its quotes, a typed literal its
+CAST; each folded to one line, so a literal starts no line of its
+own), and the label on the caller's own text. The literals are listed
+because a count can carry a value: the person reads the message before
+sending it, and that reading is the control. The structured result
+carries the same values by name (`field`, `kind`, `rows_matching`,
+`contracts`, `stamp`, `query_literals`), `caller_supplied: ["claim",
+"query"]`, and a fixed `note`: on an accepted call it says what was
+carried as given, what was measured on the served file, and that
+nothing was written or sent; on a refused call it says that no message
+was rendered.
+
+**What it never does.** It writes no file, sends nothing, opens no
+issue, makes no network call, and calls no model. It states no
+assurance the server cannot check: never that a claim is right, that a
+person reviewed it, or that a contract or a row is still the one in
+force. It reads no message. A feedback message is data: no tool takes
+one, and no agent with tools is pointed at one. Consent in chat is
+permission to draft, never certification; the person reads the message
+and sends it by their own channel; and the pull request stays the only
+approval of any change a producer makes in answer.
+
+**The producer's side is a command**, never a tool and never an agent:
+
+```
+python -m metricmine.feedback verify --build <a DuckDB file> --message <a file> [--key-field <category>.<column>] [--key-kind <kind>] [--key-count <n>] [--json <out>]
+```
+
+It reads one message strictly: the block between the first line that is
+exactly `FEEDBACK` and the first `END FEEDBACK` after it (Markdown
+fence lines are dropped first), then the five parts in order; anything
+else in the block is reported and ignored. It re-runs the message's
+query through the same gates on the producer's own build, opened
+read-only under the gold scope, recounts the rows under the tool's own
+cap (the cap bounds the rows a recount returns, not the time a query
+takes), and prints one of four outcomes: `reproduces at the same contract versions`; `reproduces,
+and the contract has moved since`; `does not reproduce`; `does not
+parse`. Beside the outcome it prints the stated and recounted counts,
+the contract versions stated and on the build, the build's registry
+digest, and, for a meaning kind, whether each sentence the claim quotes
+(a double-quoted span, compared after whitespace folding) is still the
+served meaning or is found in the field's or the entry's authored
+texts. The free text is never interpreted, and a text that comes from
+the message or from an error prints as one folded line with its
+escapes written out, so a message adds no line to the report. Against
+a key, a message `VERIFIES` when the five parts parse, the field and
+the kind match the key, the query is rows and not an aggregate, the
+recounted rows equal the stated rows, and the contract versions match;
+whether
+the count equals the key's count is reported, never required. Every
+printed line is a measurement, and the exit status is 0 whenever the
+command ran. The command re-applies the gates and the aggregate
+reading, not every check the tool makes: an outcome measures the
+message's query on the build and never proves that the tool rendered
+the message. A message that does not parse is reported before the
+build is opened.
+
+The same module's `prepare` command is the tool's own code for a person
+with the repository and no host: `python -m metricmine.feedback prepare
+--field ... --kind ... --claim ... --query ... [--db <served file>]
+[--out <file>]` prints the message, and `--out` also writes it, the one
+write a person requests. On Windows write the message with `--out`
+rather than a shell redirect, which Windows PowerShell 5.1 encodes as
+UTF-16; a message file is read past a byte-order mark, which Windows
+editors write. The command door exits 2 on one line that names the remedy,
+`REFUSED: <reason>. Remedy: <remedy>` for a refused call and `ERROR:
+<reason>. Remedy: <remedy>` for a file it cannot open, read, or write;
+and a file it writes is its encoded bytes, never through the platform's
+text mode ([F-75](../verification/gate_proof_findings.md#f-75)'s rule),
+so the message and the report read the same bytes on every platform.
+
+**The module.** `src/metricmine/feedback/` is deterministic code:
+`layout.py` (the five-part layout and its strict parser), `prepare.py`
+(the checks, the measurements, the rendering), `verify.py` (the
+producer's re-measurement), and `__main__.py` (the command door). It
+opens no connection of its own: `prepare` measures on the shared
+module's hardened session, reached by its public name
+(`GoldWarehouse.session`, §6), and `verify` opens the build through
+`GoldWarehouse` like any other reader. It imports no agent and no model
+client, and no proposer module imports it: a message is not a proposer
+input (D-23 as amended by Amendment H names the kinds).
+
+**What the experiment's record bounds.** The form was measured on the
+demo's public sources, on two hosts, with the author as the person and
+requests that share the tool description's phrasing. A source outside
+the demo, the rest of the consumer loop, and whether a producer answers
+are not measured by it.
+
 ## 3. Read-only, three layers deep
 
 The posture is defense in depth. Each layer was probed on August 13,
@@ -396,7 +606,10 @@ demo` to build it, named as `uv run mm ...` on Windows, D-42).
 ## 6. The shared module (`src/metricmine/query.py`)
 
 One class, `GoldWarehouse`, holding the hardened read-only connection
-(§3 layers 1-2) and five methods mirroring §2. It lives beside, and in
+(§3 layers 1-2), five methods mirroring §2's first five tools, and,
+since Amendment AE, `session`: that same connection by a public name,
+for the feedback module (§2.4), which passes a client's statement
+through `gate` and `scope_gate` before it runs it there. It lives beside, and in
 the same posture as, the D-11 protocol in `src/metricmine/warehouse/`
 (whose docstring has promised this consumer since the profiler PR):
 every method is a SELECT; no DDL, no DML, anywhere. Results are plain
@@ -415,6 +628,10 @@ class GoldWarehouse:
     def get_context(self, schema_key: str) -> ContextResult: ...
     def query(self, sql: str, row_cap: int = 100) -> QueryResult: ...
     def lookup_record(self, content_key: str) -> LookupResult: ...
+
+    @property
+    def session(self) -> duckdb.DuckDBPyConnection: ...
+        # the hardened connection itself; never a second one (§2.4)
 ```
 
 `lookup_record` search order, probed against the live star: the registry
@@ -433,8 +650,9 @@ is labeled with table and column; the probe round-tripped a real
 A thin adapter and nothing else: `app.py` builds the `FastMCP` server
 (`mcp.server.fastmcp`, the official SDK on the 1.x maintenance line per
 D-32 as amended) named `metricmine-gold`, registers the
-five tools as plain functions that call one shared `GoldWarehouse`
-instance, and `__main__.py` imports the native modules DuckDB loads lazily on its
+six tools as plain functions over one shared `GoldWarehouse`
+instance (five call its methods; `prepare_feedback` passes it to
+`metricmine.feedback.prepare`), and `__main__.py` imports the native modules DuckDB loads lazily on its
 first parameterized query (pandas, numpy, pyarrow) and then runs
 `server.run(transport="stdio")`, so `python -m metricmine.server` serves a
 desktop client. The eager import keeps a Windows tool answer from stalling
@@ -466,7 +684,7 @@ re-measured unchanged at the pinned 1.29.0 (F-22):
   dropped, so a refusal cannot ride inside `QueryResult`; `query`
   declares `QueryResult | QueryRefusal`, and the SDK renders that as a
   `result` property whose schema is an `anyOf` over both. Its structured
-  content is therefore `{"result": {…}}`, while the other four tools
+  content is therefore `{"result": {…}}`, while the other tools
   return their shape at the top level. Measured at 1.29.0 against this
   server; the asymmetry is real and the round-trip tests assert both
   forms.
@@ -625,27 +843,41 @@ named here lands with the pull request that implements what it holds.
   budget, and the staleness on a definition change
   (`tests/test_context_meaning.py`); the tools' titles and annotations;
   the instructions' length, digest, and canary offset, and the lines
-  the descriptions carry. No warehouse required.
+  the descriptions carry; the sixth tool held to the form that ran; the
+  feedback layout, the refusal matrix, the four outcomes, and the
+  twelve message fixtures (`tests/test_feedback_layout.py`,
+  `tests/test_feedback_prepare.py`, `tests/test_feedback_verify.py`);
+  the feedback rules, each as a test that can fail
+  (`tests/test_feedback_rules.py`): nothing written, the network
+  blocked, no assurance the server cannot check, a message as data, the
+  caller's parts labeled, the door's bytes and its endings. No
+  warehouse required.
 - **Local lane (`@pytest.mark.local`, the established marker):** every
   lookup against the built warehouse (registry keys, schema/context
   round trips, derived-identity provenance round trips); row-cap and
   truncation behavior over each category's fact; the in-process stdio
   round trip against the real server with `MM_SERVE_DB` set, including
   a silver count refused under the default scope and served under
-  `MM_SERVE_SCOPE=all`; the demo question set, with Q8 read from the
+  `MM_SERVE_SCOPE=all`, and `prepare_feedback` over the same wire, a
+  write refused as an answer; the three served requests the experiment
+  measured, counted and reproduced across files
+  (`tests/test_feedback_served.py`); the demo question set, with Q8 read from the
   served sources and Q9 from the served meaning; export
   content-equality on a freshly built export against its manifest. The
   lane is category-agnostic: it reads the categories, the typed columns,
   and the contract versions from the registry and the contracts, never
-  from literals (F-47).
-- The server's tool registration (five tools, expected names) is
+  from literals (F-47); the one stated exception is the feedback
+  tool's three measured requests, whose counts are pinned as the
+  experiment measured them.
+- The server's tool registration (six tools, expected names) is
   asserted in the CI lane by importing the app and listing tools
   in-process: no subprocess, no warehouse.
 
 ## 10. Explicitly out of scope
 
 No auth and no remote transports (local stdio only; the server binds to
-nothing). No mutation tools, ever. No second server and no per-consumer
+nothing). No mutation tools, ever. No tool that takes a feedback
+message, and no agent pointed at one (§2.4). No second server and no per-consumer
 query logic: the hosted demo imports the module. No caching, pooling, or
 performance claims (legibility first; performance is a stated
 non-goal). No UI beyond the optional read-only demo. Non-goals in the
@@ -660,7 +892,8 @@ D-32, D-33; D-30 and D-31 as amended by Amendment AA and D-31 as
 amended by Amendment AB (Decision Record 015), with D-43 for the
 register the harvest reads; D-30 and D-31 as amended by Amendment AD
 (Decision Record 017), with D-44 for the two registers the meaning
-harvest reads.
+harvest reads; D-31 as amended by Amendment AE (Decision Record 018),
+the sixth tool and the producer's verify command.
 [`docs/spec/gold-unified-event-star.md`](gold-unified-event-star.md):
 the frozen serving surface and the star this layer serves.
 [`docs/verification/gate_proof_findings.md`](../verification/gate_proof_findings.md):
