@@ -136,7 +136,7 @@ for it:
   without asking in a non-interactive one, so the line must install
   nothing. On a clone that was never synced it fails in well under a
   second with `No module named 'metricmine'`, and `uv sync` is the fix;
-  the five tools answer once `make demo-fetch` or `make demo` has put a
+  the six tools answer once `make demo-fetch` or `make demo` has put a
   gold database in place (F-63).
 - The repository's GitHub Action prepares pull requests for backlog issues
   when a maintainer asks it to in a comment. It never opens, approves, or
