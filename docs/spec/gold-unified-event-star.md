@@ -196,7 +196,9 @@ and a registry row.
 All access through `src/metricmine/query.py` (the shared module) over the D-11
 read-only protocol. MCP tools: list fact categories; get schema by schema key;
 get context by schema key; row-limited query; lookup record by content key
-(the provenance tool). The hosted demo imports the same module.
+(the provenance tool). A sixth tool, prepare feedback, entered by Amendment
+AE to D-31 in December 2026 (`docs/spec/serving.md` §2.4). The hosted demo
+imports the same module.
 
 ## Explicitly out of scope
 
