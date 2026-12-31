@@ -52,6 +52,9 @@ must act on moved into the tool descriptions). Decision Record 018
 (December 2, 2026) carries Amendment AE to D-31 (the sixth tool,
 `prepare_feedback`, graduated from the experiments lane in the form it
 ran; the producer's verify command; the feedback module's boundary).
+Decision Record 019 (December 31, 2026) carries Amendment AF to D-14
+and D-26 jointly (merge commits into `staging`, and one intent per
+commit).
 The
 lettering past Z: amendments take two letters in spreadsheet column
 order (AA, AB, and so on through AZ, then BA).
@@ -77,7 +80,7 @@ unless amended.
 | [D-11](#d-11) | Portability via dbt profiles; thin read-only protocol | adopted |
 | [D-12](#d-12) | CI is the three-gate contract workflow; gate proof first | adopted |
 | [D-13](#d-13) | CLAUDE.md guardrails fixed before agent contact | adopted |
-| [D-14](#d-14) | Commit and pull request conventions | adopted |
+| [D-14](#d-14) | Commit and pull request conventions; merge commits and one intent per commit (Amendment AF) | adopted |
 | [D-15](#d-15) | Committed sample dataset: Online Retail II | adopted |
 | [D-16](#d-16) | Gate-three mechanism: sync then test under uv run | adopted |
 | [D-17](#d-17) | Gold is the unified event star | adopted |
@@ -359,6 +362,34 @@ why and cite the governing D-0x from this register when one applies; PR
 descriptions carry Summary, What changed, Why. Squash-only merges;
 delete-branch-on-merge. The PR title and description become the permanent
 commit on `main`.
+Amended December 31, 2026 (Record 019, Amendment AF): a merge keeps the
+commits, and a commit holds one intent. The clauses on the squash, on
+the branch's deletion, and on the permanent commit are superseded; the
+rest of this decision stands. A pull request goes into `staging`, and a
+release is one pull request from `staging` into `main`. Both merge with
+a merge commit, so every commit reaches `main` as it was written, with
+its reasons, its author, and its sign-off. One commit holds one intent:
+the change, its test, and the sentence in a document that it makes true.
+The subject names the intent, and the files a commit touches follow from
+it. This replaces one commit per file, which
+[CONTRIBUTING.md](../../CONTRIBUTING.md) asked for and no decision held.
+The linter and the unit lane pass at every commit, and the full gate set
+at the last. In CI the linter and the tests run on the last commit only,
+so whoever prepares the branch holds the others to it. A merged branch
+is deleted by hand, and `staging` never is. Why: the squash of #291 left
+one title on `staging` in place of 29 commits, and none of their
+reasons. Measured December 30, 2026, on copies of this repository: a
+merge commit of that branch gives the same tree as its squash and keeps
+the 29 commits; `git revert -m 1` of the merge gives back the tree
+before it; and the same change cut by intent into three commits passes
+its tests at each one. What this gives up: a pull request that was taken
+back returns only by reverting the revert, and the history is longer
+(`git log --first-parent` on `staging` reads one line per pull request
+since the last release). The pull request that carries this amendment is
+the last one squashed: the rule that GitHub holds for `staging` is
+changed right after it merges. The comments in the two workflow files
+that name the squash change with the step of Amendment AH. Full text:
+Decision Record 019.
 
 ### D-15
 **Committed sample dataset.** Online Retail II (Daqing Chen, UCI
@@ -627,6 +658,9 @@ publication no longer waits for it. Clean-room and provenance rules are
 unaffected: NOTICE stands, the 2023 repository stays private. Supersedes
 D-01's publication-timing clause (Amendment A); every other D-01 clause
 stands. Ratified in Decision Record 003.
+Amended December 31, 2026 (Record 019, Amendment AF): the squash-only
+clause is superseded by [D-14](#d-14) as amended; every other clause
+stands.
 
 ### D-27
 **Bronze lands in CI via make ingest.** The contract-gates job lands bronze
@@ -2006,6 +2040,7 @@ authority. The mapping:
 | 17 (human-only draft-to-contract flow; no relaxation without the flag; report-and-stop on fail-closed; keyless make demo) | D-24, D-08, D-10 (Amendment G), D-35 |
 | 18 (serving boundary: shared module, three-layer read-only, capped results, the typed-surface steer; the data and expert-context split; the served sources and their budget; the served meaning and its budget; what a host must act on in the tool surface; the gold scope and the tools' annotations; six tools, the sixth prepare_feedback, and a feedback message as data; the demo artifact as a release asset) | D-31 (Amendments W, AA, AB, AD, AE), D-32, D-33 (Amendment S), D-03 (Amendment S), D-30 (Amendments W, AA, AD), D-43, D-44, evidence [F-72](../verification/gate_proof_findings.md#f-72) |
 | Conventions (never read or write outside the working tree; enforced by the working-tree guard hook; who runs a command over the governed documents root) | D-37, D-13, D-43, evidence [F-32](../verification/gate_proof_findings.md#f-32) |
+| Conventions (one intent per commit; a pull request into `staging`, merged with a merge commit) | D-14 (Amendment AF), D-26 (Amendment AF) |
 | Toolchain (the supported matrix; `make` over `uv run mm`; the Windows text rules; line endings, the committed document copies included) | D-42, D-43 |
 | Architecture boundaries (the governed documents module: deterministic code, identity as extracted text, never a private location, the register changed only by pull request; the context compiler's harvest of the register, committed files only and never a calendar; the governed meaning module: deterministic code, identity as a stable id and a content digest, the registers changed only by pull request, a change set rendered to the outbox and never to the registers; the context compiler's harvest of the two meaning registers, committed files only and never a calendar; the feedback module: deterministic code, the hardened session by its public name, a message never a tool's input and never a proposer's) | D-43, D-35 (Amendments Z, AC), D-10 (Amendment G), D-30 (Amendments AA, AD), D-44, D-31 (Amendment AE), D-23 (Amendment H) |
 
@@ -2032,7 +2067,8 @@ D-43 (with Amendment Z to D-35) as of the October 17, 2026 revision
 D-35) as of the October 26, 2026 revision (Decision Record 016), and
 Amendment AD as of the October 30, 2026 revision (Decision Record 017),
 and Amendment AE as of the December 2, 2026 revision (Decision Record
-018).
+018), and Amendment AF as of the December 31, 2026 revision (Decision
+Record 019).
 D-20's
 substance
 is encoded directly in

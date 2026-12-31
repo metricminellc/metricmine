@@ -107,6 +107,11 @@ measurements.
   built from the tagged commit, so `make demo-fetch` restores the
   regenerated star with compiled context v0015 and the served meaning
   block; the front door names v1.3.0 as the current tagged release.
+- Amendment AF to D-14 and D-26 in the decision register (Decision
+  Record 019): a pull request goes into `staging` and merges with a
+  merge commit, and one commit holds one intent. The squash is gone, and
+  so is one commit per file. CONTRIBUTING.md, CLAUDE.md, and the DCO
+  check's own description say the same.
 
 ## [1.3.0] - 2026-11-02
 
