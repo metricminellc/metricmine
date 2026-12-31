@@ -59,7 +59,9 @@ completed), and Amendment AH to D-12 (the rendered proposals' lint tests
 in the contract gates).
 The
 lettering past Z: amendments take two letters in spreadsheet column
-order (AA, AB, and so on through AZ, then BA).
+order (AA, AB, and so on through AZ, then BA). The date an amendment
+carries is the day it was written down, with its Decision Record. The day
+it merged can be later, and git holds it.
 
 **Status meanings.** `adopted`: in force. `proposed`: agreed in working
 session, applied by the plans below, formal adoption pending; treat as binding

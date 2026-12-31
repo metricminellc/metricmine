@@ -49,8 +49,8 @@ measurements.
   tool takes one and no agent is pointed at one. The producer's side is
   a command, `python -m metricmine.feedback verify`, never a tool. The
   serving spec carries the design as §2.4, and CLAUDE.md's rule 18
-  names six tools. Documentation only: the implementing pull request
-  follows, and until it merges the server on main registers five tools.
+  names six tools. Documentation only: the implementing pull request is
+  the next entry.
 - `prepare_feedback`, the server's sixth tool, and the feedback module
   behind it, `src/metricmine/feedback/` (D-31 as amended by Amendment
   AE). The tool is registered in the form the E1T experiment ran: its
