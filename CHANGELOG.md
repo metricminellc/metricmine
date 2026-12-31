@@ -112,6 +112,14 @@ measurements.
   merge commit, and one commit holds one intent. The squash is gone, and
   so is one commit per file. CONTRIBUTING.md, CLAUDE.md, and the DCO
   check's own description say the same.
+- Amendment AG to D-31 in the decision register (Decision Record 019):
+  three readings of `prepare_feedback` are completed. An aggregate or a
+  changing function that a built-in macro hides is refused, and so are
+  `age` with one argument, which reads the clock, and the keywords
+  `current_catalog` and `current_schema`. A served file that was replaced
+  after the server opened it is a refusal, so the stamp names the file
+  that was counted. The serving spec carries the design in
+  §2.4. Documentation only: the implementing pull request follows.
 
 ## [1.3.0] - 2026-11-02
 

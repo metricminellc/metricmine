@@ -271,6 +271,13 @@ and its title, description, annotations, and both schemas are held to
 that form by a test against the committed listing
 (`tests/fixtures/prepare_feedback_tool.json`).
 
+Amendment AG completes three of the checks below: an aggregate that a
+macro calls; a changing function that a macro calls, `age` with one
+argument, and the keywords `current_catalog` and `current_schema`; and a
+served file that was replaced. Until its implementing pull request
+merges, the tool prepares a message for the first two, and its stamp
+names the file that stands at the served path.
+
 **What it takes.** `field` as `<category>.<column>`, lowercase; `kind`,
 one of six (`meaning_unclear`, `meaning_wrong`, `missing_field`,
 `unexpected_values`, `rule_wanted`, `i_depend_on_this`); `claim`, the
@@ -292,18 +299,23 @@ least one of the category's own tables (its typed mart or view, or its
 star tables; joins are allowed); it returns rows and never an aggregate
 (no GROUP BY in any form, GROUP BY ALL and the empty grouping set
 included, no HAVING, no PIVOT with an aggregate, and no aggregate call
-in the select list or the ORDER BY of an outermost SELECT; a derived
-table is still rows, and a window function is not an aggregate call);
-it calls no function DuckDB's own catalog marks as changing between
-runs, and no clock keyword, so a producer's re-run can count the same
-rows; it is not a bare set operation; its canonical form carries no
+in the select list or the ORDER BY of an outermost SELECT, a built-in
+macro that calls one included; a derived table is still rows, and a
+window function is not an aggregate call); it calls no function whose
+result changes between runs, so a producer's re-run can count the same
+rows (what DuckDB's own catalog marks as changing, a built-in macro that
+calls such a function, `age` with one argument, which counts from
+today's date, and the keywords DuckDB reads as such a call:
+`current_date`, `current_catalog`, and their kind); it is not a bare set
+operation; its canonical form carries no
 `@`, an operator's included, no control character, and no
 bidirectional override, a literal's included, and passes the same two
 gates; it runs; its canonical form counts the same
-rows as the person's own text; the count is at most 1,000,000; and the
-message as rendered reads back through the strict parser as its own
-five parts. A query that nests too deeply to read is refused the same
-way.
+rows as the person's own text; the count is at most 1,000,000; the
+served file is still the one the server opened, so the stamp names the
+file that was counted; and the message as rendered reads back through
+the strict parser as its own five parts. A query that nests too deeply
+to read is refused the same way.
 
 A bare UNION, EXCEPT, or INTERSECT is refused with its remedy, `select
 * from (<the set operation>) as u`: DuckDB reads a bare set operation
@@ -320,8 +332,11 @@ refused too (`starts_with` and `abs` say the same).
 What the checks do not reach is stated here so nobody reads it in.
 Naming one of the category's tables is a check on the query's text,
 not on which rows it returns. A sample clause is not read by the
-volatility check; a message whose count moves reads as not reproducing
-on the producer's side. The server cannot tell whether a person asked:
+volatility check, and neither is a function that reads the session and
+not the data (`version`, `current_setting`, and those that list DuckDB's
+own catalog, such as `duckdb_settings`); a message whose count moves
+reads as not reproducing on the producer's side. The server cannot tell
+whether a person asked:
 the labels say caller for that reason. Under `MM_SERVE_SCOPE=all` the
 tool reads what that scope serves and the verify command always reads
 gold, so a message over a table outside gold does not reproduce. A
@@ -893,7 +908,8 @@ amended by Amendment AB (Decision Record 015), with D-43 for the
 register the harvest reads; D-30 and D-31 as amended by Amendment AD
 (Decision Record 017), with D-44 for the two registers the meaning
 harvest reads; D-31 as amended by Amendment AE (Decision Record 018),
-the sixth tool and the producer's verify command.
+the sixth tool and the producer's verify command, and by Amendment AG
+(Decision Record 019), three of its readings completed.
 [`docs/spec/gold-unified-event-star.md`](gold-unified-event-star.md):
 the frozen serving surface and the star this layer serves.
 [`docs/verification/gate_proof_findings.md`](../verification/gate_proof_findings.md):
