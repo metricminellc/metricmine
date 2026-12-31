@@ -523,6 +523,11 @@ Every commit and PR follows these:
   diff already shows what. State the reasoning, the decision it implements
   (cite the D-0x number when one applies; every D-0x resolves in
   docs/decisions/decision-register.md), or the problem it solves.
+- **One commit, one intent:** the change, its test, and the sentence in a
+  document that it makes true (D-14 as amended by Amendment AF). The
+  linter and the unit lane pass at every commit. A pull request goes into
+  `staging` and merges with a merge commit, as a release into `main` does,
+  so each commit stays as it was written.
 - **PR description:** three sections, in this order:
   - **Summary**: one or two sentences on the intent.
   - **What changed**: the concrete edits, as a short list.

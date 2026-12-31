@@ -49,8 +49,8 @@ measurements.
   tool takes one and no agent is pointed at one. The producer's side is
   a command, `python -m metricmine.feedback verify`, never a tool. The
   serving spec carries the design as §2.4, and CLAUDE.md's rule 18
-  names six tools. Documentation only: the implementing pull request
-  follows, and until it merges the server on main registers five tools.
+  names six tools. Documentation only: the implementing pull request is
+  the next entry.
 - `prepare_feedback`, the server's sixth tool, and the feedback module
   behind it, `src/metricmine/feedback/` (D-31 as amended by Amendment
   AE). The tool is registered in the form the E1T experiment ran: its
@@ -107,6 +107,24 @@ measurements.
   built from the tagged commit, so `make demo-fetch` restores the
   regenerated star with compiled context v0015 and the served meaning
   block; the front door names v1.3.0 as the current tagged release.
+- Amendment AF to D-14 and D-26 in the decision register (Decision
+  Record 019): a pull request goes into `staging` and merges with a
+  merge commit, and one commit holds one intent. The squash is gone, and
+  so is one commit per file. CONTRIBUTING.md, CLAUDE.md, and the DCO
+  check's own description say the same.
+- Amendment AG to D-31 in the decision register (Decision Record 019):
+  three readings of `prepare_feedback` are completed. An aggregate or a
+  changing function that a built-in macro hides is refused, and so are
+  `age` with one argument, which reads the clock, and the keywords
+  `current_catalog` and `current_schema`. A served file that was replaced
+  after the server opened it is a refusal, so the stamp names the file
+  that was counted. The serving spec carries the design in
+  §2.4. Documentation only: the implementing pull request follows.
+- Amendment AH to D-12 in the decision register (Decision Record 019):
+  the contract gates job also runs the 15 tests that carry the
+  proposers' rendered contracts through the pinned `datacontract lint`,
+  which no GitHub check ran. Documentation only: the step in the
+  workflow follows by its own pull request.
 
 ## [1.3.0] - 2026-11-02
 

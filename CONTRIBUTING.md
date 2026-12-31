@@ -79,11 +79,15 @@ locally with the isolated tool the CI workflow installs:
 
 - Subjects follow Conventional Commits (`docs(spec): ...`, `fix(engine): ...`).
 - Every commit body says why, and cites the governing decision when one
-  applies (D-14). One commit per file is the default; small, directly
-  connected changes may share one.
+  applies (D-14).
+- One commit holds one intent: the change, its test, and the sentence in
+  a document that it makes true. The linter and the unit lane pass at
+  every commit.
 - Pull request descriptions carry three sections: Summary, What changed,
-  Why. The pull request title and description become the permanent commit
-  on `main` (squash merge, branch deleted).
+  Why.
+- A pull request goes into `staging`. It merges with a merge commit, so
+  every commit stays as you wrote it. A release brings `staging` to
+  `main` the same way.
 - Keep pull requests small and reviewable. A pull request that changes a
   contract and its transform, or the engine and its fixtures, gets split.
 - Breakage never merges. A red check is a stop, not a negotiation.

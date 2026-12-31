@@ -7,17 +7,16 @@ each commit body to carry a well-formed trailer:
     Signed-off-by: Name <email>
 
 Scope, by design:
-- Pull request commits only. Main's history is never evaluated: squash
-  merges compile their message from the pull request, and certification
-  happened on the branch commits this check already gated.
-- Merge commits are skipped (squash-only repository; a merge commit carries
-  no authored change).
+- Pull request commits only. The history of staging and main is never
+  evaluated: a commit is certified on its branch, by this check, before it
+  merges. A commit that was squashed before Amendment AF (D-14) may carry
+  no trailer.
+- Merge commits are skipped: a merge commit carries no authored change.
 - Commits authored by the repository's own automation are exempt; the
   exempt identities arrive in DCO_EXEMPT_AUTHORS (comma-separated author
   emails) so the workflow file is the single visible list.
 - The trailer must be well-formed; author-identity equality is not
-  enforced. The certification is the trailer itself, and the repository's
-  squash flow rewrites author emails on main anyway.
+  enforced. The certification is the trailer itself.
 
 Usage:
 

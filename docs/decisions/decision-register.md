@@ -52,9 +52,16 @@ must act on moved into the tool descriptions). Decision Record 018
 (December 2, 2026) carries Amendment AE to D-31 (the sixth tool,
 `prepare_feedback`, graduated from the experiments lane in the form it
 ran; the producer's verify command; the feedback module's boundary).
+Decision Record 019 (December 31, 2026) carries Amendment AF to D-14
+and D-26 jointly (merge commits into `staging`, and one intent per
+commit), Amendment AG to D-31 (three readings of `prepare_feedback`
+completed), and Amendment AH to D-12 (the rendered proposals' lint tests
+in the contract gates).
 The
 lettering past Z: amendments take two letters in spreadsheet column
-order (AA, AB, and so on through AZ, then BA).
+order (AA, AB, and so on through AZ, then BA). The date an amendment
+carries is the day it was written down, with its Decision Record. The day
+it merged can be later, and git holds it.
 
 **Status meanings.** `adopted`: in force. `proposed`: agreed in working
 session, applied by the plans below, formal adoption pending; treat as binding
@@ -75,9 +82,9 @@ unless amended.
 | [D-09](#d-09) | Regeneration via PR under an ownership manifest | adopted |
 | [D-10](#d-10) | Exactly two pipeline agents; authoring loop in the SDLC | adopted |
 | [D-11](#d-11) | Portability via dbt profiles; thin read-only protocol | adopted |
-| [D-12](#d-12) | CI is the three-gate contract workflow; gate proof first | adopted |
+| [D-12](#d-12) | CI is the three-gate contract workflow; gate proof first; the rendered proposals' lint tests (Amendment AH) | adopted |
 | [D-13](#d-13) | CLAUDE.md guardrails fixed before agent contact | adopted |
-| [D-14](#d-14) | Commit and pull request conventions | adopted |
+| [D-14](#d-14) | Commit and pull request conventions; merge commits and one intent per commit (Amendment AF) | adopted |
 | [D-15](#d-15) | Committed sample dataset: Online Retail II | adopted |
 | [D-16](#d-16) | Gate-three mechanism: sync then test under uv run | adopted |
 | [D-17](#d-17) | Gold is the unified event star | adopted |
@@ -94,7 +101,7 @@ unless amended.
 | [D-28](#d-28) | Contract-declared enforcement severity | adopted |
 | [D-29](#d-29) | The auto-modeling engine specification | adopted |
 | [D-30](#d-30) | Registry population: compiled-context artifact, literal-carrying model; the governed documents harvest (Amendment AA); the governed meaning harvest (Amendment AD) | adopted |
-| [D-31](#d-31) | Serving layer: one shared query module; thin MCP server; served sources (Amendment AA); tool annotations and the gold scope (Amendment AB); served meaning and the instructions trim (Amendment AD); the sixth tool, prepare_feedback (Amendment AE) | adopted |
+| [D-31](#d-31) | Serving layer: one shared query module; thin MCP server; served sources (Amendment AA); tool annotations and the gold scope (Amendment AB); served meaning and the instructions trim (Amendment AD); the sixth tool, prepare_feedback (Amendments AE and AG) | adopted |
 | [D-32](#d-32) | MCP SDK: official mcp as a project dependency | adopted |
 | [D-33](#d-33) | Demo export: content equality by query, never bytes | adopted |
 | [D-34](#d-34) | Proposer model selection: pinned default, allow-listed override | adopted |
@@ -346,6 +353,22 @@ enforcement), exact invocation per D-20; gate three per D-16, alongside ruff
 and pytest. The toolchain was proven end to end in a scratch gate-proof
 session before Phase 1 exit; findings in
 [`docs/verification/gate_proof_findings.md`](../verification/gate_proof_findings.md).
+Amended December 31, 2026 (Record 019, Amendment AH): the contract gates
+job runs one step more, `uv run pytest tests/agents/test_lint_local.py
+-q`. Those 15 tests carry what the two proposers render through the
+pinned `datacontract lint`. They need datacontract-cli, which that job
+installs and no other job has, so they ran on no GitHub check. Measured
+December 30, 2026, at `e14c4e4`: alone they pass in 9 seconds. Five
+faults put into `src/metricmine/agents/render.py` at once passed all
+1,100 tests of the unit lane, and these tests caught each of the five
+alone. Only this file, never the whole local lane: the job is a required
+check, and a pull request that changes a contract before its
+regeneration, as D-08 and D-09 ask, can leave warehouse-backed tests red
+until that regeneration merges (three of them at #171). The implementing
+pull request follows: the step in the workflow, and the sentence in
+`docs/spec/ingestion.md` that says pytest in CI covers the unit surface
+only. Until it merges, the job runs as before. Full text: Decision
+Record 019.
 
 ### D-13
 **Guardrails before contact.** CLAUDE.md carries a fixed guardrail set
@@ -359,6 +382,34 @@ why and cite the governing D-0x from this register when one applies; PR
 descriptions carry Summary, What changed, Why. Squash-only merges;
 delete-branch-on-merge. The PR title and description become the permanent
 commit on `main`.
+Amended December 31, 2026 (Record 019, Amendment AF): a merge keeps the
+commits, and a commit holds one intent. The clauses on the squash, on
+the branch's deletion, and on the permanent commit are superseded; the
+rest of this decision stands. A pull request goes into `staging`, and a
+release is one pull request from `staging` into `main`. Both merge with
+a merge commit, so every commit reaches `main` as it was written, with
+its reasons, its author, and its sign-off. One commit holds one intent:
+the change, its test, and the sentence in a document that it makes true.
+The subject names the intent, and the files a commit touches follow from
+it. This replaces one commit per file, which
+[CONTRIBUTING.md](../../CONTRIBUTING.md) asked for and no decision held.
+The linter and the unit lane pass at every commit, and the full gate set
+at the last. In CI the linter and the tests run on the last commit only,
+so whoever prepares the branch holds the others to it. A merged branch
+is deleted by hand, and `staging` never is. Why: the squash of #291 left
+one title on `staging` in place of 29 commits, and none of their
+reasons. Measured December 30, 2026, on copies of this repository: a
+merge commit of that branch gives the same tree as its squash and keeps
+the 29 commits; `git revert -m 1` of the merge gives back the tree
+before it; and the same change cut by intent into three commits passes
+its tests at each one. What this gives up: a pull request that was taken
+back returns only by reverting the revert, and the history is longer
+(`git log --first-parent` on `staging` reads one line per pull request
+since the last release). The pull request that carries this amendment is
+the last one squashed: the rule that GitHub holds for `staging` is
+changed right after it merges. The comments in the two workflow files
+that name the squash change with the step of Amendment AH. Full text:
+Decision Record 019.
 
 ### D-15
 **Committed sample dataset.** Online Retail II (Daqing Chen, UCI
@@ -627,6 +678,9 @@ publication no longer waits for it. Clean-room and provenance rules are
 unaffected: NOTICE stands, the 2023 repository stays private. Supersedes
 D-01's publication-timing clause (Amendment A); every other D-01 clause
 stands. Ratified in Decision Record 003.
+Amended December 31, 2026 (Record 019, Amendment AF): the squash-only
+clause is superseded by [D-14](#d-14) as amended; every other clause
+stands.
 
 ### D-27
 **Bronze lands in CI via make ingest.** The contract-gates job lands bronze
@@ -1176,6 +1230,41 @@ stated it: the demo's public sources, two hosts on two models, the
 author as the person, and requests that share the tool description's
 phrasing; a source outside the demo and the rest of the consumer loop
 are not measured by it. Full text: Decision Record 018.
+Amended December 31, 2026 (Record 019, Amendment AG): three readings of
+`prepare_feedback` are completed, because a message could say something
+that is not so. Each was measured on `staging` at `aed09ab`, on the
+v1.3.0 demo file, on December 30 and 31, 2026. First, an aggregate is
+refused wherever Amendment AE refuses one, also when a built-in macro
+calls it. The check asked DuckDB for functions of the kind `aggregate`,
+and seven built-in macros call one: `geomean`, `geometric_mean`,
+`weighted_avg`, `wavg`, `json_group_array`, `json_group_object`, and
+`json_group_structure`. Each prepared a message that says one row. A
+macro that calls an aggregate, through another macro too, now counts as
+one. Second, a function whose result changes between runs is refused by
+whatever name the query calls it. `age` with one argument counts from
+today's date, and DuckDB's catalog marks it consistent. The macros
+`pg_postmaster_start_time` and `pg_conf_load_time` read the clock.
+`current_catalog` is the name of the served file, with its parentheses
+or without: one query over it counted 44,721 rows on `demo.duckdb` and
+none on a copy of it named `metricmine.duckdb`. `current_schema()` is
+refused, and the same word without its parentheses was not. So `age`
+with one argument, a macro that calls such a function, and a keyword
+that DuckDB reads as such a call are refused like the function itself.
+Third, the stamp names the file that was counted. The server keeps the
+file it opened, and the stamp was computed over whatever file stood at
+that path when the tool was called. A served file that was replaced
+after the server opened it is now a refusal, and its remedy is to
+restart the server. The producer's verify command reads a message's
+query by the same two readings. These three join the differences from
+the branch that Amendment AE lists. What stays outside is stated: a
+function that reads the session and not the data (`version`,
+`current_setting`, and those that list DuckDB's own catalog, such as
+`duckdb_settings`) is not read as changing, and a message whose count
+moves for that reason reads as not reproducing. The tool's title,
+description, annotations, and both schemas stay as they are. The
+implementing pull request follows, each reading with its test; until it
+merges, the tool behaves as measured above. Full text: Decision Record
+019.
 
 ### D-32
 **MCP SDK selection and pin.** The official `mcp` package at 2.0.x,
@@ -2004,8 +2093,9 @@ authority. The mapping:
 | 15 (proposer runtime: one structured call; proposal schema projection; allow-listed model override; governed inputs per stance; no tools/MCP/loops; outbox-only; the deterministic code named beside the proposers; a term or a concept never a proposer input) | D-21 (Amendment F), D-23 (Amendment H), D-34, D-35, D-43, D-44, evidence [F-26](../verification/gate_proof_findings.md#f-26) |
 | 16 (versioned prompts; contract provenance incl. proposerStance and amendsContract; pattern-derived absence rule) | D-22 (Amendment I), D-29 |
 | 17 (human-only draft-to-contract flow; no relaxation without the flag; report-and-stop on fail-closed; keyless make demo) | D-24, D-08, D-10 (Amendment G), D-35 |
-| 18 (serving boundary: shared module, three-layer read-only, capped results, the typed-surface steer; the data and expert-context split; the served sources and their budget; the served meaning and its budget; what a host must act on in the tool surface; the gold scope and the tools' annotations; six tools, the sixth prepare_feedback, and a feedback message as data; the demo artifact as a release asset) | D-31 (Amendments W, AA, AB, AD, AE), D-32, D-33 (Amendment S), D-03 (Amendment S), D-30 (Amendments W, AA, AD), D-43, D-44, evidence [F-72](../verification/gate_proof_findings.md#f-72) |
+| 18 (serving boundary: shared module, three-layer read-only, capped results, the typed-surface steer; the data and expert-context split; the served sources and their budget; the served meaning and its budget; what a host must act on in the tool surface; the gold scope and the tools' annotations; six tools, the sixth prepare_feedback, and a feedback message as data; the demo artifact as a release asset) | D-31 (Amendments W, AA, AB, AD, AE, AG), D-32, D-33 (Amendment S), D-03 (Amendment S), D-30 (Amendments W, AA, AD), D-43, D-44, evidence [F-72](../verification/gate_proof_findings.md#f-72) |
 | Conventions (never read or write outside the working tree; enforced by the working-tree guard hook; who runs a command over the governed documents root) | D-37, D-13, D-43, evidence [F-32](../verification/gate_proof_findings.md#f-32) |
+| Conventions (one intent per commit; a pull request into `staging`, merged with a merge commit) | D-14 (Amendment AF), D-26 (Amendment AF) |
 | Toolchain (the supported matrix; `make` over `uv run mm`; the Windows text rules; line endings, the committed document copies included) | D-42, D-43 |
 | Architecture boundaries (the governed documents module: deterministic code, identity as extracted text, never a private location, the register changed only by pull request; the context compiler's harvest of the register, committed files only and never a calendar; the governed meaning module: deterministic code, identity as a stable id and a content digest, the registers changed only by pull request, a change set rendered to the outbox and never to the registers; the context compiler's harvest of the two meaning registers, committed files only and never a calendar; the feedback module: deterministic code, the hardened session by its public name, a message never a tool's input and never a proposer's) | D-43, D-35 (Amendments Z, AC), D-10 (Amendment G), D-30 (Amendments AA, AD), D-44, D-31 (Amendment AE), D-23 (Amendment H) |
 
@@ -2032,7 +2122,8 @@ D-43 (with Amendment Z to D-35) as of the October 17, 2026 revision
 D-35) as of the October 26, 2026 revision (Decision Record 016), and
 Amendment AD as of the October 30, 2026 revision (Decision Record 017),
 and Amendment AE as of the December 2, 2026 revision (Decision Record
-018).
+018), and Amendments AF, AG, and AH as of the December 31, 2026
+revision (Decision Record 019).
 D-20's
 substance
 is encoded directly in
