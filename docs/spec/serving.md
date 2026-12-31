@@ -289,11 +289,13 @@ workflow), no control character, and no bidirectional override; and
 **What the server can check, it checks,** in this order, and the first
 check that fails is the refusal: the kind is one of the six; the field
 has the `<category>.<column>` shape and names a category
-`list_fact_categories` lists; for `missing_field` the column does not
+`list_fact_categories` lists and the registry has an entry for; for
+`missing_field` the column does not
 exist, and for every other kind it is one of the category's typed
 columns; the claim is not empty, carries no `@`, no control character,
-and no bidirectional override, and is at most the cap;
-the query passes the statement gate and the scope gate exactly as
+and no bidirectional override, and is at most the cap; the query as
+written carries no control character and no bidirectional override; it
+passes the statement gate and the scope gate exactly as
 `query` runs them, on the same hardened session (§3, §3.1); it names at
 least one of the category's own tables (its typed mart or view, or its
 star tables; joins are allowed); it returns rows and never an aggregate
@@ -436,7 +438,8 @@ whether
 the count equals the key's count is reported, never required. Every
 printed line is a measurement, and the exit status is 0 whenever the
 command ran. The command re-applies the gates and the aggregate
-reading, not every check the tool makes: an outcome measures the
+reading, and reports the calls that change between runs. It does not
+make every check the tool makes: an outcome measures the
 message's query on the build and never proves that the tool rendered
 the message. A message that does not parse is reported before the
 build is opened.
