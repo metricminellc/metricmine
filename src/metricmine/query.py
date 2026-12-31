@@ -9,7 +9,10 @@ and no DML anywhere in this module, which is the same posture as the D-11
 protocol in `metricmine.warehouse.duckdb`.
 
 Results are JSON-shaped (TypedDicts of JSON-native values), so the server
-and the demo serialize them without translation.
+and the demo serialize them without translation. The feedback module
+(`metricmine.feedback`, D-31 as amended by Amendment AE) measures on the
+same hardened session, reached as `GoldWarehouse.session`, and runs a
+client's statement only after `gate` and `scope_gate` have passed it.
 
 The gate's semantics were probed against duckdb 1.4.3 on August 13, 2026;
 the 29-case matrix that pins them lives in tests/test_query_gate.py. The
@@ -334,7 +337,8 @@ def resolve_db_path(path: str | Path | None = None) -> Path:
 
 
 class GoldWarehouse:
-    """The read-only gold surface: five lookups over one hardened connection."""
+    """The read-only gold surface: five lookups over one hardened connection,
+    and that connection by its public name for the feedback module."""
 
     def __init__(self, path: str | Path | None = None, scope: str | None = None) -> None:
         # The scope resolves before the connection opens, so a bad value
@@ -359,6 +363,21 @@ class GoldWarehouse:
         self._con.execute("SET enable_external_access = false")
         self._con.execute("SET timezone = 'UTC'")
         self._con.execute("SET lock_configuration = true")
+
+    @property
+    def session(self) -> duckdb.DuckDBPyConnection:
+        """The hardened session itself (layers 1 and 2), by a public name.
+
+        For deterministic code in this package that measures on the served
+        file beside the five lookups: the feedback module (D-31 as amended
+        by Amendment AE). It is the one connection this class opened,
+        read-only, external access off, the configuration locked; a caller
+        passes a client's statement through `gate` and `scope_gate` before
+        it runs it here, as `query` does. Never handed to a client, and
+        never a second connection: the feedback module opens none of its
+        own.
+        """
+        return self._con
 
     def close(self) -> None:
         self._con.close()

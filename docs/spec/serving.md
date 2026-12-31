@@ -259,10 +259,6 @@ is (§2.2).
 
 ### 2.4 The feedback tool: a message a producer can re-measure (Amendment AE)
 
-This section is the design Amendment AE admits. The implementing pull
-request lands the module, the tool, and the tests it names; until it
-merges, the server on main registers five tools.
-
 A consumer who notices something about a served field needs a way to
 tell the people who own the data that does not depend on prose in a
 chat. `prepare_feedback` is that way, and it is the one tool here that
@@ -728,7 +724,11 @@ measurable; `tests/test_server_surface.py` pins the instructions' length,
 sha256, and the phrase's offset, so a change to the text is deliberate.
 Measured October 30, 2026, over stdio: 1,837 characters under the default
 scope (sha256 `c00eba40…`, the phrase at offset 810) and 1,700 under the
-opt-in.
+opt-in. Since Amendment AE the count sentence reads "Six tools", one
+word moved under the same rules: measured December 2, 2026, over stdio,
+1,836 characters under the default scope (sha256 `8a74c195…`, the
+phrase at offset 809 and in no tool title or description, the sixth
+tool's included) and 1,699 under the opt-in.
 
 Claude Desktop wiring (documented shape, verified live at P1):
 

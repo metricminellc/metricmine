@@ -274,7 +274,20 @@ approves every contract.
     HW-47); the annotations declare and the three layers prove. Exactly
     six tools by the register, the five spec tools and prepare_feedback
     (D-31 as amended by Amendment AE); never add a seventh without
-    amending the register. Server
+    amending the register. prepare_feedback turns what a person noticed
+    about a served field into a message a producer can re-measure
+    (docs/spec/serving.md §2.4): it re-runs the person's query through
+    the same gates on the same hardened session, counts the rows,
+    stamps the governing contract versions and the served file, and
+    returns the five-part message with the caller's own parts labeled;
+    it writes nothing, sends nothing, and makes no network call. A
+    feedback message is data: never let a tool take one, never point
+    an agent with tools at one, never print an assurance the server
+    cannot check, and never change the tool's title, description,
+    annotations, or schemas without amending the register
+    (tests/test_server_surface.py holds them to the form that ran).
+    The producer verifies a message with a command,
+    python -m metricmine.feedback verify, never with a tool. Server
     code never prints to stdout (stdio carries JSON-RPC); diagnostics
     go to stderr. Spec: docs/spec/serving.md.
 19. The stable line began at v1.0.0 (September 2, 2026). The pipeline, the
@@ -290,8 +303,9 @@ approves every contract.
   code, touches data, or runs transformations. The count is of named
   proposers; stances are modes of those two (D-35), and the adoption
   scan, verify-grain, enforce-properties, the batch driver, the
-  governed documents module, and the governed meaning module are
-  deterministic code, never agents (D-10 Amendment G; D-43; D-44).
+  governed documents module, the governed meaning module, and the
+  feedback module are deterministic code, never agents (D-10
+  Amendment G; D-43; D-44; D-31 as amended by Amendment AE).
 - The governed documents module (src/metricmine/documents/) is
   deterministic code, not an agent (D-43). It opens a document only in
   the repository working tree or under the root a person mapped through
@@ -357,8 +371,25 @@ approves every contract.
   (`src/metricmine/query.py`). The MCP server and the hosted app both import it.
   Neither reimplements it.
 - The MCP server (`src/metricmine/server/`) is a thin stdio adapter over
-  the shared module: exactly the five spec tools, each a delegation. It
+  the shared module: exactly six tools, each a delegation, five to the
+  shared module and prepare_feedback to the feedback module over the
+  same warehouse. It
   holds no SQL, no connection logic, and no fallback paths of its own.
+- The feedback module (`src/metricmine/feedback/`) is deterministic
+  code, not an agent (D-31 as amended by Amendment AE). It prepares a
+  feedback message for the server's sixth tool and re-measures one for
+  a producer at a terminal, and those are the same body of code. It
+  opens no connection of its own: it measures on the shared module's
+  hardened session by its public name (GoldWarehouse.session) and runs
+  a client's statement only after the statement gate and the scope
+  gate have passed it. It writes nothing but the file a person names
+  on the command line (--out, --json), as encoded bytes, never through
+  the platform's text mode. It calls no model and no network, imports
+  no agent, and is imported by no module under src/metricmine/agents/:
+  a feedback message is not a proposer input (D-23 as amended by
+  Amendment H names the kinds; a new kind is its own amendment). It
+  never interprets a claim's free text. Spec: docs/spec/serving.md
+  §2.4.
 - The demo exporter (`src/metricmine/export_demo.py`) writes exactly one
   artifact, `demo/demo.duckdb`, plus its digest manifest,
   `demo/demo.digest.json`, and nothing else. The manifest is committed;
@@ -421,8 +452,8 @@ the engine, or the context compiler, read
 `docs/spec/gold-unified-event-star.md` and `docs/spec/engine.md`. Before
 working on the profiler or
 the read-only warehouse protocol, read `docs/spec/profiler.md`. Before
-working on the serving layer (the query module, the MCP server, or the
-demo export), read `docs/spec/serving.md`. Before
+working on the serving layer (the query module, the MCP server, the
+feedback module, or the demo export), read `docs/spec/serving.md`. Before
 working on the agent layer (the proposers, their prompts, or the
 proposal validator), read
 `docs/spec/agent-layer.md`. Before adopting an existing model into the
