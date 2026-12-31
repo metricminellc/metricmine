@@ -1,0 +1,213 @@
+{
+ "name": "prepare_feedback",
+ "title": "Prepare feedback",
+ "description": "Prepare a feedback message about a served field for the people who\n    own the data, when a person asks for one: the tool that turns what a\n    person noticed into a message a producer can re-measure.\n\n    Takes the field as <category>.<column>, one of six kinds\n    (meaning_unclear, meaning_wrong, missing_field, unexpected_values,\n    rule_wanted, i_depend_on_this), the person's claim in their own words,\n    and one SELECT that returns the rows in question (never an aggregate;\n    the same statements the query tool accepts). Re-runs that query\n    through the same read-only gate, counts the matching rows, and renders\n    the five-part message (field, kind, claim, query, rows matching) with\n    the governing contract versions and a stamp of the served file. The\n    claim and the query are carried as the caller's own text, labeled so,\n    and not checked beyond the gate. Returns the message as text; writes\n    nothing, sends nothing, and makes no network call. The person sends\n    it. A refused call comes back as prepared=false with the check that\n    failed and its remedy, rather than as an error.\n    ",
+ "annotations": {
+  "readOnlyHint": true,
+  "destructiveHint": false,
+  "idempotentHint": true,
+  "openWorldHint": false
+ },
+ "inputSchema": {
+  "properties": {
+   "field": {
+    "title": "Field",
+    "type": "string"
+   },
+   "kind": {
+    "title": "Kind",
+    "type": "string"
+   },
+   "claim": {
+    "title": "Claim",
+    "type": "string"
+   },
+   "query": {
+    "title": "Query",
+    "type": "string"
+   }
+  },
+  "required": [
+   "field",
+   "kind",
+   "claim",
+   "query"
+  ],
+  "title": "prepare_feedbackArguments",
+  "type": "object"
+ },
+ "outputSchema": {
+  "$defs": {
+   "FeedbackStamp": {
+    "properties": {
+     "served_file_sha256": {
+      "title": "Served File Sha256",
+      "type": "string"
+     },
+     "served_file_bytes": {
+      "title": "Served File Bytes",
+      "type": "integer"
+     },
+     "registry_rows": {
+      "title": "Registry Rows",
+      "type": "integer"
+     },
+     "registry_md5": {
+      "title": "Registry Md5",
+      "type": "string"
+     },
+     "server_version": {
+      "title": "Server Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "served_file_sha256",
+     "served_file_bytes",
+     "registry_rows",
+     "registry_md5",
+     "server_version"
+    ],
+    "title": "FeedbackStamp",
+    "type": "object"
+   }
+  },
+  "properties": {
+   "prepared": {
+    "title": "Prepared",
+    "type": "boolean"
+   },
+   "reason": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Reason"
+   },
+   "remedy": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Remedy"
+   },
+   "message": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Message"
+   },
+   "field": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Field"
+   },
+   "kind": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Kind"
+   },
+   "rows_matching": {
+    "anyOf": [
+     {
+      "type": "integer"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Rows Matching"
+   },
+   "contracts": {
+    "anyOf": [
+     {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Contracts"
+   },
+   "stamp": {
+    "anyOf": [
+     {
+      "$ref": "#/$defs/FeedbackStamp"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "query_literals": {
+    "anyOf": [
+     {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Query Literals"
+   },
+   "caller_supplied": {
+    "items": {
+     "type": "string"
+    },
+    "title": "Caller Supplied",
+    "type": "array"
+   },
+   "note": {
+    "title": "Note",
+    "type": "string"
+   }
+  },
+  "required": [
+   "prepared",
+   "reason",
+   "remedy",
+   "message",
+   "field",
+   "kind",
+   "rows_matching",
+   "contracts",
+   "stamp",
+   "query_literals",
+   "caller_supplied",
+   "note"
+  ],
+  "title": "FeedbackResult",
+  "type": "object"
+ }
+}
