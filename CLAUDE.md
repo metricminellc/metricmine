@@ -272,7 +272,9 @@ approves every contract.
     name. Every tool declares a title and the specification's
     annotations (read-only, not destructive, idempotent, closed world;
     HW-47); the annotations declare and the three layers prove. Exactly
-    five tools; never add a sixth without amending the register. Server
+    six tools by the register, the five spec tools and prepare_feedback
+    (D-31 as amended by Amendment AE); never add a seventh without
+    amending the register. Server
     code never prints to stdout (stdio carries JSON-RPC); diagnostics
     go to stderr. Spec: docs/spec/serving.md.
 19. The stable line began at v1.0.0 (September 2, 2026). The pipeline, the
