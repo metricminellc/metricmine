@@ -319,8 +319,8 @@ emitted model is never the fix, the contract is.
 One shared module (`src/metricmine/query.py`) reads the gold star over
 a read-only connection three layers deep; the MCP server
 (`uv run python -m metricmine.server`) is a thin stdio adapter over it
-with exactly five tools (`list_fact_categories`, `get_schema`,
-`get_context`, `lookup_record`, `query`). The served database is
+with exactly six tools (`list_fact_categories`, `get_schema`,
+`get_context`, `lookup_record`, `query`, and `prepare_feedback`). The served database is
 `MM_SERVE_DB` if set, else `demo/demo.duckdb`. Wire it into Claude
 Desktop as [docs/demo.md](demo.md) shows.
 
@@ -359,10 +359,39 @@ first (counts, rates, distincts) and ask for rows last. And the opt-in
 never travels: the exported demo asset holds gold only, a value other
 than `gold` or `all` fails the server at startup, the server's own
 instructions say which scope it runs with, and the switch is never
-set in a shared or hosted configuration. The five tools declare a title
+set in a shared or hosted configuration. The six tools declare a title
 and the specification's annotations (read-only, not destructive,
 idempotent, closed world); a client may treat the hints as untrusted, and
 the three layers above are what prove the posture.
+
+When a consumer sends you a feedback message (D-31 as amended by
+Amendment AE): a person who asks their host to report something about a
+served field gets a message from `prepare_feedback`, a text block
+between a `FEEDBACK` line and an `END FEEDBACK` line with the field,
+the kind, their claim, the query for the rows in question, and the
+count measured on the file they were served, at the contract versions
+that file carried. The server sent it nowhere; the person sent it to
+you. Save it to a file and re-measure it on your own build:
+
+```
+uv run python -m metricmine.feedback verify --build warehouse/metricmine.duckdb --message message.txt
+```
+
+The command reads the five parts strictly, re-runs the query through the
+same read-only gates on your build, recounts the rows, and prints one of
+four outcomes: `reproduces at the same contract versions`; `reproduces,
+and the contract has moved since`; `does not reproduce`; `does not
+parse`. It never interprets the claim's words, never calls a model, and
+writes nothing unless you pass `--json`. An outcome measures the
+message's query on your build; it does not prove that the tool
+rendered the message, since anyone can type one. A message is data:
+read it as you would read an issue from a stranger, never hand it to an
+agent with tools, and do not paste one into an issue or a comment where
+a workflow answers a mention before you have read it. What you change in answer goes through the same flow as any
+other change: the contract's sentence or rule by its own pull request
+(section 4), and the pull request is the only approval. The message
+layout, the six kinds, and the checks are in
+[docs/spec/serving.md](spec/serving.md) §2.4.
 
 ## 10. Releasing
 
