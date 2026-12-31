@@ -146,6 +146,16 @@ jobs:
             datacontract lint "$contract"
           done
 
+      # What the two proposers render has to pass the same pinned lint
+      # (D-12 as amended by Amendment AH). The unit lane leaves these tests
+      # out, because they need datacontract-cli, which only this job
+      # installs. This one file, never the whole local lane: a test that
+      # reads the warehouse can be red on a pull request that changes a
+      # contract, until its regeneration merges (D-08, D-09).
+      - name: "Rendered proposals: datacontract lint"
+        if: steps.gate.outputs.gate3 == 'true'
+        run: uv run pytest tests/agents/test_lint_local.py -q
+
       # Gate two runs the models and then the tests (D-20 as amended by
       # Amendment Y): the sync-generated singular tests of the level-zero
       # silver tables carry no dependency edge (F-51), and dbt v2 schedules

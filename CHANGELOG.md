@@ -124,7 +124,11 @@ measurements.
   the contract gates job also runs the 15 tests that carry the
   proposers' rendered contracts through the pinned `datacontract lint`,
   which no GitHub check ran. Documentation only: the step in the
-  workflow follows by its own pull request.
+  workflow is the next entry.
+- The contract gates job runs those tests in a step of its own, after
+  gate one (D-12 as amended by Amendment AH). A change after which the
+  pinned lint refuses what a proposer renders turns the pull request
+  red. The ingestion spec says what pytest covers in that workflow.
 
 ## [1.3.0] - 2026-11-02
 
