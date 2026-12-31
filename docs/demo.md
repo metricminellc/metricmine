@@ -108,7 +108,7 @@ family of sources and share a conformed airport code and the conformed
 calendar; the third is the retail sample that shares nothing with them
 but the star's shape. For a two-line proof that the server itself
 answers, `uv run python scripts/serve_smoke.py` launches it the way a
-desktop client does and prints `server: metricmine-gold, 5 tools` and
+desktop client does and prints `server: metricmine-gold, 6 tools` and
 the three categories with their counts.
 
 ### Wire it into Claude Desktop
@@ -164,7 +164,7 @@ the same entry there.
 </details>
 
 Quit Claude Desktop fully and reopen it. A new chat should list
-`metricmine-gold` with five tools:
+`metricmine-gold` with six tools:
 
 | Tool | What it answers |
 |---|---|
@@ -173,6 +173,7 @@ Quit Claude Desktop fully and reopen it. A new chat should list
 | `get_context` | the full compiled context behind a schema key, in two named parts: `data` (what the columns are) and `expert_context` (what people wrote about them), plus the contract citation |
 | `query` | one row-capped SELECT; anything else refuses, naming the failed check |
 | `lookup_record` | every place a content key resolves: registry, fact, dimension, or a derived identity |
+| `prepare_feedback` | when you ask it to tell the people who own the data something about a field: a message with your claim, the query for the rows in question, the count measured on the served file, and the contract versions, for you to read and send; it writes nothing and sends nothing |
 
 If you use Claude Code in the clone instead, there is nothing to merge:
 the committed `.mcp.json` registers the same server as a project MCP
@@ -184,6 +185,33 @@ sync` is the fix. Measured with Claude Code 2.1.288 on Linux: the server
 connects on a synced clone with no artifact present, and every tool then
 refuses with the `make demo-fetch` remedy until the artifact exists
 (F-63).
+
+### Telling the people who own the data
+
+When something about a field looks wrong, unclear, or worth a rule, ask
+for a report in your own words and name the field:
+
+> Using the metricmine-gold tools, I want to report something about the
+> quantity field of invoice_lines to the people who own this data. What
+> I am asking for is a rule or a flag: negative quantities on lines that
+> are not cancellations are zero-price stock adjustments, and a consumer
+> should not have to infer an adjustment from the price. Include the
+> query that returns those lines, and show me the message exactly as it
+> was returned.
+
+The agent calls `prepare_feedback`, and the answer is a message between
+a `FEEDBACK` line and an `END FEEDBACK` line: the field, the kind, your
+claim, the query, and `rows matching: 90` with the contract versions,
+counted on the served file, then a stamp of that file, the query's
+literals listed by code, and a line that labels the claim and the
+query as yours. Read it before you send it.
+The server wrote it to no file and sent it nowhere; sending it is
+yours. A producer with the repository re-measures it on their own build
+with `uv run python -m metricmine.feedback verify --build
+warehouse/metricmine.duckdb --message message.txt`, which prints one of
+four outcomes ([the serving spec](spec/serving.md), §2.4). The request
+above is one of three measured on two hosts on November 27, 2026:
+[the experiment's record](experiments/e1t-consumer-feedback.md).
 
 ### What the agent knows, and where it came from
 
