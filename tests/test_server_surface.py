@@ -11,28 +11,41 @@ coroutine with `anyio.run`; anyio is already present as an mcp dependency.
 """
 
 import hashlib
+import json
 from importlib.metadata import version as package_version
+from pathlib import Path
 
 import anyio
 
 from metricmine.server import app
 
+# The six tools (D-31 as amended by Amendment AE): the five the serving
+# spec froze in July 2026 and prepare_feedback, graduated from the
+# experiments lane in the form it ran. A seventh enters only by amendment.
 SPEC_TOOLS = {
     "get_context",
     "get_schema",
     "list_fact_categories",
     "lookup_record",
+    "prepare_feedback",
     "query",
 }
 
+# prepare_feedback as tools/list carried it on the experiment's branch at
+# `1b4ed1e` (the server E1T measured): its title, description,
+# annotations, and both schemas, byte for byte. The amendment admits the
+# tool in that form, so a change to any of them is deliberate.
+FORM_THAT_RAN = Path(__file__).resolve().parent / "fixtures" / "prepare_feedback_tool.json"
+
 # The instructions under the default scope, as measured over stdio on
-# October 30, 2026 (D-31 as amended by Amendment AD): under 2,048
+# December 2, 2026 (D-31 as amended by Amendments AD and AE): under 2,048
 # characters, the key point in the first 512, one canary phrase kept. A
-# change to the text moves these three numbers on purpose, by amendment.
-INSTRUCTIONS_LENGTH = 1837
-INSTRUCTIONS_SHA256 = "c00eba40181878be17127866f296117618c9dc15063072bc52c5d9a2efad22ab"
+# change to the text moves these three numbers on purpose, by amendment
+# (Amendment AE moved one word, the tool count, from "Five" to "Six").
+INSTRUCTIONS_LENGTH = 1836
+INSTRUCTIONS_SHA256 = "8a74c19541ab50aefe3f7552e4f50d81bc970e908b5491dfa22359104922640a"
 CANARY_PHRASE = "the warehouse is the measurement"
-CANARY_OFFSET = 810
+CANARY_OFFSET = 809
 INSTRUCTIONS_CAP = 2048
 KEY_POINT_WINDOW = 512
 
@@ -44,11 +57,11 @@ def _list_tools():
     return anyio.run(collect)
 
 
-def test_registers_exactly_five_tools():
-    assert len(_list_tools()) == 5
+def test_registers_exactly_six_tools():
+    assert len(_list_tools()) == 6
 
 
-def test_tool_names_are_the_five_spec_names():
+def test_tool_names_are_the_six_spec_names():
     assert {tool.name for tool in _list_tools()} == SPEC_TOOLS
 
 
@@ -164,10 +177,11 @@ def test_the_must_hold_lines_live_in_the_tool_descriptions():
 
 
 def test_every_tool_declares_a_title_and_the_read_only_annotations():
-    """HW-47 (D-31 as amended by Amendment AB): the five tools declare a
-    display title and the specification's four hints, all truthful for a
-    read-only server over one file: read-only, not destructive, idempotent,
-    closed world. They declare; the query module's three layers prove."""
+    """HW-47 (D-31 as amended by Amendments AB and AE): the six tools
+    declare a display title and the specification's four hints, all
+    truthful for a read-only server over one file: read-only, not
+    destructive, idempotent, closed world. They declare; the query
+    module's three layers prove."""
     tools = _list_tools()
     assert {tool.name: tool.title for tool in tools} == {
         "list_fact_categories": "List fact categories",
@@ -175,6 +189,7 @@ def test_every_tool_declares_a_title_and_the_read_only_annotations():
         "get_context": "Get context",
         "query": "Query gold",
         "lookup_record": "Look up a record",
+        "prepare_feedback": "Prepare feedback",
     }
     for tool in tools:
         hints = tool.annotations
@@ -198,3 +213,50 @@ def test_instructions_state_the_scope_this_process_runs_with():
     opt_in = app.SCOPE_PARAGRAPHS["all"]
     assert opt_in.startswith("This server was started with MM_SERVE_SCOPE=all")
     assert "bronze and silver included" in opt_in
+
+
+def test_the_instructions_count_the_tools_the_server_registers():
+    """The one sentence of the instructions that names the tool count says
+    six (Amendment AE). A host measured to pass the instructions reads a
+    count that matches what tools/list carries."""
+    text = " ".join(app.INSTRUCTIONS.split())
+    assert "Six tools, all reads; each tool's description says what it is for." in text
+    assert "Five tools" not in text
+    assert len(_list_tools()) == 6
+
+
+def test_prepare_feedback_is_registered_in_the_form_that_ran():
+    """Amendment AE admits the sixth tool in the form the E1T experiment
+    ran: the title, the description, the four annotations, and both
+    schemas equal the listing the branch's server carried at `1b4ed1e`,
+    byte for byte."""
+    tool = next(t for t in _list_tools() if t.name == "prepare_feedback")
+    registered = {
+        "name": tool.name,
+        "title": tool.title,
+        "description": tool.description,
+        "annotations": tool.annotations.model_dump(exclude_none=True),
+        "inputSchema": tool.inputSchema,
+        "outputSchema": tool.outputSchema,
+    }
+    # The listing's own key order is kept: a host shows the four inputs in it.
+    blob = (json.dumps(registered, indent=1, ensure_ascii=False) + "\n").encode("utf-8")
+    assert blob == FORM_THAT_RAN.read_bytes()
+
+
+def test_prepare_feedback_declares_its_shape_and_carries_no_canary():
+    """The sixth tool: a title, the four annotations, an output schema,
+    four required string inputs, and a description that says what the
+    tool is for, under the cap a host is reported to apply to a
+    description, with the canary phrase nowhere in it."""
+    tool = next(t for t in _list_tools() if t.name == "prepare_feedback")
+    assert tool.title == "Prepare feedback"
+    assert tool.annotations.readOnlyHint is True and tool.annotations.destructiveHint is False
+    assert tool.annotations.idempotentHint is True and tool.annotations.openWorldHint is False
+    assert tool.outputSchema and set(tool.outputSchema["properties"]) >= {"prepared", "message", "stamp", "caller_supplied"}
+    assert tool.inputSchema["required"] == ["field", "kind", "claim", "query"]
+    description = " ".join((tool.description or "").split())
+    assert description.startswith("Prepare a feedback message about a served field")
+    assert "writes nothing, sends nothing" in description
+    assert len(description) < INSTRUCTIONS_CAP
+    assert CANARY_PHRASE not in description
