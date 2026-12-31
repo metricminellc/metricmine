@@ -120,6 +120,11 @@ measurements.
   after the server opened it is a refusal, so the stamp names the file
   that was counted. The serving spec carries the design in
   §2.4. Documentation only: the implementing pull request follows.
+- Amendment AH to D-12 in the decision register (Decision Record 019):
+  the contract gates job also runs the 15 tests that carry the
+  proposers' rendered contracts through the pinned `datacontract lint`,
+  which no GitHub check ran. Documentation only: the step in the
+  workflow follows by its own pull request.
 
 ## [1.3.0] - 2026-11-02
 

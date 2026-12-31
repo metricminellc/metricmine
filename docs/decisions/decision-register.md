@@ -54,8 +54,9 @@ must act on moved into the tool descriptions). Decision Record 018
 ran; the producer's verify command; the feedback module's boundary).
 Decision Record 019 (December 31, 2026) carries Amendment AF to D-14
 and D-26 jointly (merge commits into `staging`, and one intent per
-commit), and Amendment AG to D-31 (three readings of `prepare_feedback`
-completed).
+commit), Amendment AG to D-31 (three readings of `prepare_feedback`
+completed), and Amendment AH to D-12 (the rendered proposals' lint tests
+in the contract gates).
 The
 lettering past Z: amendments take two letters in spreadsheet column
 order (AA, AB, and so on through AZ, then BA).
@@ -79,7 +80,7 @@ unless amended.
 | [D-09](#d-09) | Regeneration via PR under an ownership manifest | adopted |
 | [D-10](#d-10) | Exactly two pipeline agents; authoring loop in the SDLC | adopted |
 | [D-11](#d-11) | Portability via dbt profiles; thin read-only protocol | adopted |
-| [D-12](#d-12) | CI is the three-gate contract workflow; gate proof first | adopted |
+| [D-12](#d-12) | CI is the three-gate contract workflow; gate proof first; the rendered proposals' lint tests (Amendment AH) | adopted |
 | [D-13](#d-13) | CLAUDE.md guardrails fixed before agent contact | adopted |
 | [D-14](#d-14) | Commit and pull request conventions; merge commits and one intent per commit (Amendment AF) | adopted |
 | [D-15](#d-15) | Committed sample dataset: Online Retail II | adopted |
@@ -350,6 +351,22 @@ enforcement), exact invocation per D-20; gate three per D-16, alongside ruff
 and pytest. The toolchain was proven end to end in a scratch gate-proof
 session before Phase 1 exit; findings in
 [`docs/verification/gate_proof_findings.md`](../verification/gate_proof_findings.md).
+Amended December 31, 2026 (Record 019, Amendment AH): the contract gates
+job runs one step more, `uv run pytest tests/agents/test_lint_local.py
+-q`. Those 15 tests carry what the two proposers render through the
+pinned `datacontract lint`. They need datacontract-cli, which that job
+installs and no other job has, so they ran on no GitHub check. Measured
+December 30, 2026, at `e14c4e4`: alone they pass in 9 seconds. Five
+faults put into `src/metricmine/agents/render.py` at once passed all
+1,100 tests of the unit lane, and these tests caught each of the five
+alone. Only this file, never the whole local lane: the job is a required
+check, and a pull request that changes a contract before its
+regeneration, as D-08 and D-09 ask, can leave warehouse-backed tests red
+until that regeneration merges (three of them at #171). The implementing
+pull request follows: the step in the workflow, and the sentence in
+`docs/spec/ingestion.md` that says pytest in CI covers the unit surface
+only. Until it merges, the job runs as before. Full text: Decision
+Record 019.
 
 ### D-13
 **Guardrails before contact.** CLAUDE.md carries a fixed guardrail set
@@ -2103,8 +2120,8 @@ D-43 (with Amendment Z to D-35) as of the October 17, 2026 revision
 D-35) as of the October 26, 2026 revision (Decision Record 016), and
 Amendment AD as of the October 30, 2026 revision (Decision Record 017),
 and Amendment AE as of the December 2, 2026 revision (Decision Record
-018), and Amendments AF and AG as of the December 31, 2026 revision
-(Decision Record 019).
+018), and Amendments AF, AG, and AH as of the December 31, 2026
+revision (Decision Record 019).
 D-20's
 substance
 is encoded directly in
