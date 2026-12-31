@@ -64,10 +64,12 @@ person refuses a set that is not theirs.
 
 The host door is a command, not a tool: the host's agent reads what
 exists (the register files, `find`, and the served context through the
-five tools), drafts the change set, asks for consent, and runs
-`propose`; no MCP tool is added, the `mm` entry point is not widened
-(D-42), and a sixth tool would need a D-31 amendment and a measured
-need. Consent in chat is permission to draft, never certification; what a
+server's read tools), drafts the change set, asks for consent, and runs
+`propose`; no MCP tool is added for the producer's side, the `mm` entry
+point is not widened (D-42), and a tool here would need its own D-31
+amendment and a measured need (Amendment AE added the server's sixth
+tool for the consumer's side, `prepare_feedback`, and left this door a
+command). Consent in chat is permission to draft, never certification; what a
 person approves into the record is rendered by code; text gathered from
 a chat or a pasted document is untrusted, labeled authored, never
 executed, and read by a person before merge.
