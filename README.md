@@ -213,8 +213,9 @@ auto-modeling engine, the context compiler, the shared query module, and
 the MCP server. Data moves bronze → silver → gold in one local DuckDB
 file. Gold is terminal and machine-emitted: a content-addressed star whose
 physical schema does not depend on the sources that feed it. Serving is
-read-only three layers deep, through five MCP tools over one shared query
-module. Designs: the
+read-only three layers deep, through six MCP tools over one shared query
+module: five that answer questions, and `prepare_feedback`, which turns
+what a person noticed into a message a producer can re-measure. Designs: the
 [gold layer spec](docs/spec/gold-unified-event-star.md), the
 [serving spec](docs/spec/serving.md), and the
 [agent layer spec](docs/spec/agent-layer.md).
