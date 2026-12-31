@@ -1,6 +1,6 @@
 # Local entry points. Since the bronze-in-CI change (D-27), CI also runs
 # `make ingest` (offline mode) so the gates build silver from real bronze;
-# pytest still covers only the unit surface (docs/spec/ingestion.md §4).
+# what pytest covers there is in docs/spec/ingestion.md §4.
 
 # dbt v2 loads its DuckDB driver through ADBC (D-05 as amended). The
 # project registers the pinned wheel's engine by the manifest `make driver`

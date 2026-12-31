@@ -63,8 +63,10 @@ memory:
 - The end-to-end landing runs in two places since the bronze-in-CI change
   (D-27): locally as the make target, and in CI, where the contract-gates
   job runs `make ingest` (offline mode, connector venv pre-provisioned by
-  the Makefile) before the gates. pytest in CI still covers the unit
-  surface only; the landing smoke test stays local-marked.
+  the Makefile) before the gates. pytest in that workflow covers the unit
+  surface, and in the contract-gates job the lint tests of what the
+  proposers render (D-12 as amended by Amendment AH); the landing smoke
+  test stays local-marked.
 - PyAirbyte version: 0.49.0 at spec verification (2026-07-10); pinned at
   the implementation PR as airbyte >=0.53,<0.54 (resolved 0.53.2 in
   uv.lock; CLAUDE.md rule 1). The connector is pinned separately:
