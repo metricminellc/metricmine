@@ -431,8 +431,9 @@ No data contract carries a pointer (`authoritativeDefinitions`): the
 binding lives in the register first, and the column-level pointer, when
 it comes, is rendered from the register by its own slice with opaque
 link types only (F-68). No import of a spreadsheet glossary or a SKOS
-file. There is no CODEOWNERS file; D-44 names it as the control for a
-steward when one exists. A contract pull request that renames a bound
+file. `.github/CODEOWNERS` names the maintainer as the owner of every
+file. A line of its own for `meaning/` is the control D-44 names for a
+steward, when one exists. A contract pull request that renames a bound
 element carries the register's re-pointed rows, because the unit lane
 would otherwise block the rename (D-44); the silver contracts' naming
 convention is a Backlog item. A `local_path` document is drafted at a
