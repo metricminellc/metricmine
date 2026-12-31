@@ -48,7 +48,11 @@ AC to D-35 (the scan's meaning states). Decision Record 017 (October
 meaning served: the harvest of the two registers, the served `meaning`
 block and the per-field labels, the budget, the staleness check; the
 server's instructions trimmed under 2,048 characters with what a host
-must act on moved into the tool descriptions). The
+must act on moved into the tool descriptions). Decision Record 018
+(December 2, 2026) carries Amendment AE to D-31 (the sixth tool,
+`prepare_feedback`, graduated from the experiments lane in the form it
+ran; the producer's verify command; the feedback module's boundary).
+The
 lettering past Z: amendments take two letters in spreadsheet column
 order (AA, AB, and so on through AZ, then BA).
 
@@ -90,7 +94,7 @@ unless amended.
 | [D-28](#d-28) | Contract-declared enforcement severity | adopted |
 | [D-29](#d-29) | The auto-modeling engine specification | adopted |
 | [D-30](#d-30) | Registry population: compiled-context artifact, literal-carrying model; the governed documents harvest (Amendment AA); the governed meaning harvest (Amendment AD) | adopted |
-| [D-31](#d-31) | Serving layer: one shared query module; thin MCP server; served sources (Amendment AA); tool annotations and the gold scope (Amendment AB); served meaning and the instructions trim (Amendment AD) | adopted |
+| [D-31](#d-31) | Serving layer: one shared query module; thin MCP server; served sources (Amendment AA); tool annotations and the gold scope (Amendment AB); served meaning and the instructions trim (Amendment AD); the sixth tool, prepare_feedback (Amendment AE) | adopted |
 | [D-32](#d-32) | MCP SDK: official mcp as a project dependency | adopted |
 | [D-33](#d-33) | Demo export: content equality by query, never bytes | adopted |
 | [D-34](#d-34) | Proposer model selection: pinned default, allow-listed override | adopted |
@@ -1025,6 +1029,153 @@ enumerates land in the change-set command with this slice, as that
 decision placed them; no new decision is minted for them, and Decision
 Record 017 records how they read committed files only. Full text:
 Decision Record 017.
+Amended December 2, 2026 (Record 018, Amendment AE): six tools, and a
+seventh only by amendment. The sixth is `prepare_feedback`, graduated
+from the experiments lane in the form it ran. The record is
+[`docs/experiments/e1t-consumer-feedback.md`](../experiments/e1t-consumer-feedback.md):
+on the branch `experiment/e1t-consumer-feedback` at `1b4ed1e`, under a
+key committed before run one, the tool was called every time and every
+message it returned verified on the producer's build, on Claude Code
+2.1.332 (15 of 15) and Claude Desktop 6.28899.6 (9 of 9), on the
+demo's public sources. What the tool is for: when a person asks their
+host to tell the people who own the data something about a served
+field, it turns what the person noticed into a message a producer can
+re-measure. The person's request is the instruction; an agent offering
+to report on its own is outside this amendment. What it takes: the
+field as `<category>.<column>`; one of six kinds (`meaning_unclear`,
+`meaning_wrong`, `missing_field`, `unexpected_values`, `rule_wanted`,
+`i_depend_on_this`); the person's claim in their own words (at most
+2,000 characters after whitespace folding, with no `@`, no control
+character (Unicode category Cc, or a lone surrogate), and no
+bidirectional override (any of the nine embedding, override, and
+isolate characters, U+202A to U+202E and U+2066 to U+2069)); and one
+SELECT that returns the rows in question. What the server can check, it
+checks: the kind is one of the six; the field names a served category
+and, for every kind but `missing_field`, one of its typed columns; the
+query passes the statement gate and the scope gate `query` runs, on the
+same hardened session, names one of the category's own tables (joins
+allowed), returns rows and never an aggregate (no GROUP BY in any
+form, no HAVING, no PIVOT with an aggregate, and no aggregate call in
+the select list or the ORDER BY of an outermost SELECT; a window
+function is not one, and a derived table is still rows), calls no
+function whose result changes between runs (read from DuckDB's own
+catalog, with the clock keywords), is not a bare set operation (DuckDB
+reads one back in parentheses, which the statement gate does not take;
+wrapped in a SELECT or under a WITH it is accepted), carries no `@`,
+an operator's included, no control character, and no bidirectional
+override, a literal's included, and counts the same rows in its
+canonical form as in the person's own text, under a cap of 1,000,000
+rows. The canonical form is
+DuckDB's reading of its own parse tree with whitespace folded to single
+spaces, a string literal's included: one line, comments gone. It passes
+the same two gates before it runs. What it returns: the
+message as text, five parts in order (`field`, `kind`, `claim`,
+`query`, `rows matching`) between a `FEEDBACK` line and an `END
+FEEDBACK` line, with the count measured on the served file and the
+governing contract versions read from the registry; after the five
+parts, a stamp (the served file's sha256 and size, computed over the
+file itself, the registry's row count and digest by the exporter's
+method, and the server's version), the query's literals listed by code
+as SQL text, each folded to one line, and a line that labels the claim
+and the query as the caller's own. Before it returns, the tool reads
+its own rendering back through the strict parser, and a block that is
+not the five parts is a refusal. The structured result carries the
+message, the field, the kind, the count, the contract versions, the
+stamp, and the literals by name, with `caller_supplied` and a fixed
+note: on an accepted call the note says what was carried as given,
+what was measured, and that nothing was written or sent; on a refused
+call it says that no message was rendered. A refused call is a normal answer, `prepared:
+false` with the check that failed and its remedy, never an error; the
+remedies are the server's own text about its own interface. What it
+never does: it writes no file, sends nothing, opens no issue, makes no
+network call, and calls no model; it states no assurance the server
+cannot check (never that a claim is right, that a person reviewed it,
+or that a contract is current); and it reads no message. A feedback
+message is data: no tool takes one, and no agent with tools is pointed
+at one. The person reads the message and sends it by their own channel;
+consent in chat is permission to draft, never certification; and the
+pull request stays the only approval of any change a producer makes in
+answer. The producer's side is a command, never a tool and never an
+agent: `python -m metricmine.feedback verify --build <a DuckDB file>
+--message <a file>` reads one message strictly (the five parts in
+order; anything else is reported and ignored), re-runs its query
+through the same gates on the producer's own build, recounts the rows
+under the tool's own cap, and prints one of four outcomes (reproduces at the same contract
+versions; reproduces, and the contract has moved since; does not
+reproduce; does not parse), with the build's registry digest and, for a
+meaning kind, whether each sentence the claim quotes is still the
+served meaning. The free text is never interpreted, and a text that
+comes from the message or from an error prints as one folded line. The
+command re-applies the gates and the aggregate reading, not every
+check the tool makes: an outcome measures the message's query on the
+build and never proves that the tool rendered the message. The same
+module's
+`prepare` command is the tool's own code for a person with the
+repository and no host. The command door ends on one line that names
+the remedy when it refuses a call or cannot open, read, or write a
+file; a file it writes is its encoded bytes
+([F-75](../verification/gate_proof_findings.md#f-75)'s rule), and a
+message file is read past a byte-order mark. The
+boundary: `src/metricmine/feedback/` is deterministic code. It opens no
+connection of its own and measures on the query module's hardened
+session, reached by a public name (`GoldWarehouse.session`); the server
+stays a thin adapter, five delegations to the query module and the
+sixth to the feedback module over the same warehouse; the module
+imports no agent and no model client, and no proposer module imports
+it, so a message is not a proposer input ([D-23](#d-23) as amended by
+Amendment H names the kinds, and a new kind is its own amendment). The
+form: the tool's title, its description, its four annotations
+(Amendment AB's), and both schemas are the branch's at `1b4ed1e`, byte
+for byte, held by a test against the committed listing, so a change to
+any of them is deliberate. The module's behavior is the branch's for
+every message the experiment recorded: each of the 24 messages in its
+ledger verifies with its recorded outcome under main's code and is
+byte for byte what main's code prepares from the message's own parts
+at the version the message carries (measured December 2, 2026). What
+differs from the branch is listed here whole, and each difference is
+held by a test: the module reads the session by its public name; the
+command door writes bytes, reads past a byte-order mark, ends on one
+line, and prints a character the console cannot encode as its escape;
+a reason is one line; a refused call's note says only that no message
+was rendered; an `@` anywhere in the query is refused, where the
+branch read the claim only; a control character or a bidirectional
+override is refused in the claim and in the query, where the branch
+refused neither; a literal is folded on its line and the rendering is
+read back; the aggregate reading covers GROUP BY ALL, the empty
+grouping set, HAVING, ORDER BY, and a PIVOT with an aggregate; a bare
+set operation is refused with the wrap as its remedy, where the branch
+prepared a message that could never be re-measured; the canonical text
+passes the gates before it runs; a query that nests too deeply is a
+refusal; and the verify command counts under the cap and prints a
+refusal as one line. One behavior
+stands as it ran: `count(*)` inside a subquery reads `count_star()` in
+the canonical query, DuckDB's own name for the same function, held by
+its test. What the server does not check is stated: it cannot tell
+whether a person asked, which is why the labels say caller; naming one
+of the category's tables is a check on the query's text, not on which
+rows it returns; a sample clause is not read by the volatility check,
+and a message whose count moves reads as not reproducing; and under
+`MM_SERVE_SCOPE=all` the tool reads what that scope serves while the
+verify command always reads gold, so a message over a table outside
+gold does not reproduce; a table named with its catalog reproduces
+only on a file of the same name; a statement followed by a semicolon
+and a comment is refused, though the query tool accepts it; and the
+cap bounds the rows a recount returns, not the time a query takes. The instructions move one word under Amendment AD's rules, "Five
+tools" to "Six tools": measured December 2, 2026, over stdio, 1,836
+characters under the default scope (sha256 `8a74c195…`, the canary
+phrase at offset 809 and in no tool title or description, the sixth
+tool's included) and 1,699 under the opt-in. Nothing a host must act on
+lives in the instructions alone: what the sixth tool is for is in its
+own description. [D-44](#d-44)'s sentence that a sixth tool would need
+a D-31 amendment and a measured need is met here for the consumer's
+side and stands for the producer's: the meaning lane's host door stays
+a command, and no tool serves the producer side. No contract, no
+compiled context, and no emitted model changes, so no regeneration is
+owed, and no pin moves. What the record bounds stands as the experiment
+stated it: the demo's public sources, two hosts on two models, the
+author as the person, and requests that share the tool description's
+phrasing; a source outside the demo and the rest of the consumer loop
+are not measured by it. Full text: Decision Record 018.
 
 ### D-32
 **MCP SDK selection and pin.** The official `mcp` package at 2.0.x,
@@ -1853,10 +2004,10 @@ authority. The mapping:
 | 15 (proposer runtime: one structured call; proposal schema projection; allow-listed model override; governed inputs per stance; no tools/MCP/loops; outbox-only; the deterministic code named beside the proposers; a term or a concept never a proposer input) | D-21 (Amendment F), D-23 (Amendment H), D-34, D-35, D-43, D-44, evidence [F-26](../verification/gate_proof_findings.md#f-26) |
 | 16 (versioned prompts; contract provenance incl. proposerStance and amendsContract; pattern-derived absence rule) | D-22 (Amendment I), D-29 |
 | 17 (human-only draft-to-contract flow; no relaxation without the flag; report-and-stop on fail-closed; keyless make demo) | D-24, D-08, D-10 (Amendment G), D-35 |
-| 18 (serving boundary: shared module, three-layer read-only, capped results, the typed-surface steer; the data and expert-context split; the served sources and their budget; the served meaning and its budget; what a host must act on in the tool surface; the gold scope and the tools' annotations; the demo artifact as a release asset) | D-31 (Amendments W, AA, AB, AD), D-32, D-33 (Amendment S), D-03 (Amendment S), D-30 (Amendments W, AA, AD), D-43, D-44, evidence [F-72](../verification/gate_proof_findings.md#f-72) |
+| 18 (serving boundary: shared module, three-layer read-only, capped results, the typed-surface steer; the data and expert-context split; the served sources and their budget; the served meaning and its budget; what a host must act on in the tool surface; the gold scope and the tools' annotations; six tools, the sixth prepare_feedback, and a feedback message as data; the demo artifact as a release asset) | D-31 (Amendments W, AA, AB, AD, AE), D-32, D-33 (Amendment S), D-03 (Amendment S), D-30 (Amendments W, AA, AD), D-43, D-44, evidence [F-72](../verification/gate_proof_findings.md#f-72) |
 | Conventions (never read or write outside the working tree; enforced by the working-tree guard hook; who runs a command over the governed documents root) | D-37, D-13, D-43, evidence [F-32](../verification/gate_proof_findings.md#f-32) |
 | Toolchain (the supported matrix; `make` over `uv run mm`; the Windows text rules; line endings, the committed document copies included) | D-42, D-43 |
-| Architecture boundaries (the governed documents module: deterministic code, identity as extracted text, never a private location, the register changed only by pull request; the context compiler's harvest of the register, committed files only and never a calendar; the governed meaning module: deterministic code, identity as a stable id and a content digest, the registers changed only by pull request, a change set rendered to the outbox and never to the registers; the context compiler's harvest of the two meaning registers, committed files only and never a calendar) | D-43, D-35 (Amendments Z, AC), D-10 (Amendment G), D-30 (Amendments AA, AD), D-44 |
+| Architecture boundaries (the governed documents module: deterministic code, identity as extracted text, never a private location, the register changed only by pull request; the context compiler's harvest of the register, committed files only and never a calendar; the governed meaning module: deterministic code, identity as a stable id and a content digest, the registers changed only by pull request, a change set rendered to the outbox and never to the registers; the context compiler's harvest of the two meaning registers, committed files only and never a calendar; the feedback module: deterministic code, the hardened session by its public name, a message never a tool's input and never a proposer's) | D-43, D-35 (Amendments Z, AC), D-10 (Amendment G), D-30 (Amendments AA, AD), D-44, D-31 (Amendment AE), D-23 (Amendment H) |
 
 All decisions in this register are adopted: D-01 through D-20 as of the
 July 11, 2026 revision (Decision Record 001 Rev. 3), D-21 through D-25 as
@@ -1879,7 +2030,9 @@ D-43 (with Amendment Z to D-35) as of the October 17, 2026 revision
 (Decision Record 014), and Amendments AA and AB as of the October 19,
 2026 revision (Decision Record 015), and D-44 (with Amendment AC to
 D-35) as of the October 26, 2026 revision (Decision Record 016), and
-Amendment AD as of the October 30, 2026 revision (Decision Record 017).
+Amendment AD as of the October 30, 2026 revision (Decision Record 017),
+and Amendment AE as of the December 2, 2026 revision (Decision Record
+018).
 D-20's
 substance
 is encoded directly in

@@ -36,6 +36,21 @@ measurements.
   model ran on a local machine. Nothing in the lane binds; no decision
   and no finding is minted; the proposers on main stay Claude models
   (D-21, D-34).
+- Amendment AE to D-31 in the decision register (Decision Record 018):
+  the serving layer's tool surface becomes six tools, and a seventh
+  enters only by amendment. The sixth is `prepare_feedback`, graduated
+  from the experiments lane in the form the E1T experiment ran: when a
+  person asks their host to tell the people who own the data something
+  about a served field, the tool re-runs the person's query through the
+  read-only gates, counts the matching rows on the served file, stamps
+  the governing contract versions and the served file, and returns a
+  five-part message a producer can re-measure. It writes nothing, sends
+  nothing, and makes no network call; a feedback message is data, so no
+  tool takes one and no agent is pointed at one. The producer's side is
+  a command, `python -m metricmine.feedback verify`, never a tool. The
+  serving spec carries the design as §2.4, and CLAUDE.md's rule 18
+  names six tools. Documentation only: the implementing pull request
+  follows, and until it merges the server on main registers five tools.
 
 ### Changed
 
