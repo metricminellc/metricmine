@@ -51,9 +51,58 @@ measurements.
   serving spec carries the design as §2.4, and CLAUDE.md's rule 18
   names six tools. Documentation only: the implementing pull request
   follows, and until it merges the server on main registers five tools.
+- `prepare_feedback`, the server's sixth tool, and the feedback module
+  behind it, `src/metricmine/feedback/` (D-31 as amended by Amendment
+  AE). The tool is registered in the form the E1T experiment ran: its
+  title, description, annotations, and both schemas equal the branch's
+  listing at `1b4ed1e` byte for byte, held by a test against
+  `tests/fixtures/prepare_feedback_tool.json`. The producer's command,
+  `python -m metricmine.feedback verify --build <file> --message
+  <file>`, re-measures a message on the producer's own build and prints
+  one of four outcomes; `python -m metricmine.feedback prepare` is the
+  tool's own code for a person with no host. Every message the
+  experiment recorded reads the same under this code: each of the 24
+  in its ledger verifies with its recorded outcome and is byte for byte
+  what this code prepares from the message's own parts at the version
+  the message carries. What differs from the experiment's branch is
+  hardening, listed here whole, each difference with its test: the
+  module reads the query module's hardened session by a public name,
+  `GoldWarehouse.session`; the command door writes a file as its
+  encoded bytes (F-75's rule) before it prints, reads a message file as
+  bytes and past a byte-order mark, exits 2 on one line that names the
+  remedy when it refuses a call or cannot open, read, or write a file,
+  and prints a character the console cannot encode as its escape; a
+  reason is one line whatever DuckDB printed; a refused call's note
+  says only that no message was rendered; an `@` anywhere in the query
+  is refused, DuckDB's `^@` and `@` operators included, where the
+  branch read the claim only; a control character or a bidirectional
+  override is refused in the claim and in the query, where the branch
+  refused neither; a literal is folded on its line and the tool reads
+  its own rendering back before it returns; the aggregate reading
+  covers GROUP BY ALL, the empty grouping set, HAVING, ORDER BY, and a
+  PIVOT with an aggregate; a bare UNION, EXCEPT, or INTERSECT is
+  refused with the wrap as its remedy, where the branch prepared a
+  message that could never be re-measured; the canonical text passes
+  the gates before it runs; a query that nests too deeply is a refusal;
+  the verify command counts under the tool's cap and prints a refusal
+  as one line; and the server's instructions say "Six tools". The tests hold the
+  rules the amendment names: nothing is written, the network is
+  blocked, no server-authored text states an assurance the server
+  cannot check, no tool takes a message and no agent module imports the
+  feedback package, and the caller's own parts are labeled. The local
+  lane counts the three requests the experiment measured (90, 379, and
+  3,312 rows) and reproduces each across files. The demo guide, the
+  operating manual, the serving spec, the docs index, the front door,
+  and CLAUDE.md name six tools.
 
 ### Changed
 
+- The server's instructions name six tools (D-31 as amended by
+  Amendments AD and AE): one word moved, under the same rules. Measured
+  over stdio on December 2, 2026: 1,836 characters under the default
+  scope, the canary phrase at offset 809 and in no tool title or
+  description; `tests/test_server_surface.py` pins the new length,
+  digest, and offset. `scripts/serve_smoke.py` expects six tools.
 - The digest manifest names the v1.3.0 release asset, `demo.duckdb`
   built from the tagged commit, so `make demo-fetch` restores the
   regenerated star with compiled context v0015 and the served meaning
